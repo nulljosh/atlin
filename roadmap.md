@@ -20,3 +20,9 @@ Open work only. Resume state lives in `docs/LOOP-HANDOFF.md`.
 - [ ] **Atlin**: QA
   - How does it compare to Zillow etc
   - /loop /mobbin until a+.
+
+## Ingested 2026-12-07
+- [ ] Accepted on the App Store. What's next?
+- [ ] Add sources.
+- [ ] Make it for rent and homes, not just rent.
+- [ ] Refresh landing page etc.
