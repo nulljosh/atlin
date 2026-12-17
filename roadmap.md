@@ -26,3 +26,6 @@ Open work only. Resume state lives in `docs/LOOP-HANDOFF.md`.
 - [ ] Add sources.
 - [ ] Make it for rent and homes, not just rent.
 - [ ] Refresh landing page etc.
+
+## Ingested 2026-12-17
+- [ ] (Note "Bugle Blackcomb Atlin") App names only, no detail. Question: which job was this for?
