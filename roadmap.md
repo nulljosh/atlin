@@ -14,9 +14,6 @@ Open work only. Resume state lives in `docs/LOOP-HANDOFF.md`.
 
 ## Ingested 2026-11-23
 
-- [ ] **Atlin**: QA
-  - How does it compare to Zillow etc
-  - /loop /mobbin until a+.
 
 ## Ingested 2026-12-07
 - [ ] Accepted on the App Store. What's next?
