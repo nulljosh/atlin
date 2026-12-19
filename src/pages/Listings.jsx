@@ -59,7 +59,7 @@ export default function Listings() {
   }, [area, place.id, place.bbox, language, setPlace])
 
   return (
-    <div className="page browse">
+    <main className="page browse">
       {/* The map is the backdrop; everything else floats over it on glass. */}
       <MapView listings={shownHomes} frame={filtered} favorites={favorites} place={place} area={area} onArea={setArea} onMove={onMove} />
       <div className="browse-panel">
@@ -84,6 +84,6 @@ export default function Listings() {
         )}
       </div>
       </div>
-    </div>
+    </main>
   )
 }

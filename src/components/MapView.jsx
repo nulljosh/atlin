@@ -47,6 +47,7 @@ function MapMarkers({ listings, favorites }) {
         key={listing.id}
         position={[listing.lat, listing.lng]}
         icon={createPriceIcon(label(listing), favorites.includes(listing.id))}
+        title={[label(listing), listing.address].filter(Boolean).join(', ')}
         zIndexOffset={Math.round((90 - listing.lat) * 100)}
         riseOnHover
         eventHandlers={{ click: () => navigate(`/listing/${listing.id}`) }}

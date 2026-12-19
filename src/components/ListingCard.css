@@ -70,7 +70,7 @@
   left: var(--s3);
   padding: var(--s1) var(--s3);
   border-radius: var(--radius-pill);
-  background: var(--accent);
+  background: var(--accent-solid);
   font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;

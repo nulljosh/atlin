@@ -61,7 +61,7 @@ export default function ListingDetail() {
   }
 
   return (
-    <div className="page">
+    <main className="page">
       <div className="detail-layout fade-up">
         <div className="detail-gallery">
           <div className="detail-main-photo">
@@ -99,7 +99,7 @@ export default function ListingDetail() {
         </div>
 
         <div className="detail-info">
-          <div className="detail-price">{fmt.price}</div>
+          <h1 className="detail-price">{fmt.price}</h1>
           {listing.priceWas > listing.price && <div className="listing-drop">{t('price_drop', { n: money(listing.priceWas - listing.price) })}</div>}
           <div className="detail-address">{listing.address}</div>
           <div className="detail-neighborhood">{[...new Set([listing.neighborhood, listing.city].filter(Boolean))].join(', ')}</div>
@@ -150,7 +150,7 @@ export default function ListingDetail() {
 
           {listing.priceHistory?.length > 1 && (
             <>
-              <h3 className="detail-h detail-h-small">{t('price_history')}</h3>
+              <h2 className="detail-h detail-h-small">{t('price_history')}</h2>
               <div className="detail-list">
                 <div className="price-spark"><PriceSpark points={listing.priceHistory} /></div>
                 {[...listing.priceHistory].reverse().map(([day, price]) => (
@@ -182,13 +182,13 @@ export default function ListingDetail() {
 
       {similar.length > 0 && (
         <div className="detail-similar">
-          <h3 className="detail-h">Similar homes</h3>
+          <h2 className="detail-h">Similar homes</h2>
           <div className="listings-grid">
             {similar.map((l, i) => <ListingCard key={l.id} listing={l} index={i} />)}
           </div>
         </div>
       )}
-    </div>
+    </main>
   )
 }
 
