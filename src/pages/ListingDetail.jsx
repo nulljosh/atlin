@@ -66,7 +66,7 @@ export default function ListingDetail() {
         <div className="detail-gallery">
           <div className="detail-main-photo">
             {listing.photos[photoIdx] ? <img src={thumb(listing.photos[photoIdx], 1200)} alt={listing.address} onError={e => { e.currentTarget.style.display = "none" }} /> : <NoPhoto listing={listing} width={800} />}
-            <button className="detail-back" onClick={() => navigate(-1)}>
+            <button className="detail-back" aria-label={t('back')} onClick={() => navigate(-1)}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M19 12H5M12 19l-7-7 7-7"/>
               </svg>
@@ -74,6 +74,8 @@ export default function ListingDetail() {
             <button
               className={`fav-btn ${fav ? 'active' : ''}`}
               onClick={() => toggle(listing.id)}
+              aria-label={`${t('favorites')}: ${listing.address}`}
+              aria-pressed={fav}
               style={{ position: 'absolute', top: '1rem', right: '1rem' }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill={fav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
@@ -87,6 +89,8 @@ export default function ListingDetail() {
                 key={i}
                 className={`detail-thumb ${i === photoIdx ? 'active' : ''}`}
                 onClick={() => setPhotoIdx(i)}
+                aria-label={`${i + 1} / ${listing.photos.length}`}
+                aria-current={i === photoIdx}
               >
                 <img src={thumb(photo, 200)} alt="" loading="lazy" onError={e => { e.currentTarget.parentElement.style.display = "none" }} />
               </button>

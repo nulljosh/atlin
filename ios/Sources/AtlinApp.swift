@@ -6,6 +6,9 @@ struct AtlinApp: App {
     @State private var store = Store()
     @State private var auth = Auth()
 
+    // Photos stay on the device, so a home you scroll back to never loads twice.
+    init() { URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 256 << 20) }
+
     var body: some Scene {
         WindowGroup {
             BrowseView().environment(store).environment(auth)
@@ -518,8 +521,13 @@ struct Photo: View {
         return URL(string: "https://server.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/export?bbox=\(bbox)&bboxSR=4326&size=\(width),\(h)&imageSR=3857&format=jpg&f=image")
     }
 
-    // Feed photos are full-size originals; wsrv.nl serves a resized WebP, same as the web app.
+    // Feed photos are full-size originals; wsrv.nl serves a resized WebP, same as the web app (thumb in src/lib/format.js).
+    // Craigslist has small sizes of its own, and the resizer took 1 to 2 seconds over each new photo.
     private var resized: URL? {
+        if let url, url.hasPrefix("https://images.craigslist.org/") {
+            let size = width <= 320 ? "300x300" : width <= 640 ? "600x450" : "1200x900"
+            return URL(string: url.replacing(/_\d+x\d+\.jpg$/, with: "_\(size).jpg"))
+        }
         guard let url, url.hasPrefix("http"),
               let q = url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
         return URL(string: "https://wsrv.nl/?url=\(q)&w=\(width)&h=\(width * 11 / 16)&fit=cover&output=webp&q=82")
