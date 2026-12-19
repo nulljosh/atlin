@@ -71,6 +71,20 @@ final class PaywallTests: XCTestCase {
         waitFor("Compare saved homes side by side")
     }
 
+    /// Homes, Saved and Settings along the bottom; signing in is under Settings.
+    func testTabs() {
+        launch(["-detent", "large", "-noLocate", "YES"] + homes)
+        let first = waitFor("Settings")
+        for name in ["Homes", "Saved"] { XCTAssert(first.contains(name), "\(name) tab missing from: \(first)") }
+        picture("homes")
+        app.tabBars.buttons["Saved"].firstMatch.tap()
+        waitFor("1 Test Street")
+        picture("saved")
+        app.tabBars.buttons["Settings"].firstMatch.tap()
+        waitFor("Continue with Apple")
+        picture("settings")
+    }
+
     private func launch(_ arguments: [String]) {
         app.terminate()
         app.launchArguments = arguments

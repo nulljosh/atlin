@@ -222,10 +222,10 @@ final class Auth {
     #endif
 }
 
-// The account sheet: sign in, create an account, or manage the one you have.
-struct AccountView: View {
+// The Settings tab: sign in, create an account or manage the one you have, then Pro and the links people look for.
+struct SettingsView: View {
+    var showHomes: () -> Void
     @Environment(Auth.self) private var auth
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var webAuth
     @Environment(\.colorScheme) private var scheme
     @State private var apple = AppleSignIn()
@@ -268,13 +268,13 @@ struct AccountView: View {
                     if !auth.searches.isEmpty {
                         Section("Saved searches") {
                             ForEach(auth.searches.indices, id: \.self) { i in
-                                Button((auth.searches[i]["label"] as? String) ?? "Search") { store.apply(search: auth.searches[i]); dismiss() }
+                                Button((auth.searches[i]["label"] as? String) ?? "Search") { store.apply(search: auth.searches[i]); showHomes() }
                             }
                             .onDelete { rows in var list = auth.searches; list.remove(atOffsets: rows); Task { await auth.saveSearches(list) } }
                         }
                     }
                     Section {
-                        Button("Sign out") { Task { await auth.signOut(); dismiss() } }
+                        Button("Sign out") { Task { await auth.signOut() } }
                         Button("Delete account", role: .destructive) { confirmDelete = true }
                     }
                 } else {
@@ -336,22 +336,27 @@ struct AccountView: View {
                         if let e = auth.error { Text(e).foregroundStyle(.secondary) } else if let n = auth.notice { Text(n) } else { Text("Browsing never needs an account. Saved homes follow you to the web.") }
                     }
                 }
+                if ProStore.canSell {
+                    Section { ProRow() } header: { Text("Atlin Pro") } footer: { ProFooter() }
+                }
+                Section("About") {
+                    Link(destination: URL(string: "https://atlin.jaybulb.com")!) { Label("Atlin on the web", systemImage: "globe") }
+                    Link(destination: URL(string: "https://atlin.jaybulb.com/privacy.html")!) { Label("Privacy", systemImage: "hand.raised") }
+                    Link(destination: URL(string: "mailto:info@jaybulb.com?subject=Atlin")!) { Label("Get help", systemImage: "envelope") }
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                }
             }
             .formStyle(.grouped)
             .onAppear { name = auth.user?.name ?? "" }
-            .navigationTitle(auth.user == nil ? "Sign in" : "Account")
+            .navigationTitle("Settings")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete account and saved homes", role: .destructive) { Task { await auth.deleteAccount(); dismiss() } }
+                Button("Delete account and saved homes", role: .destructive) { Task { await auth.deleteAccount() } }
             } message: { Text("This removes your account and saved homes everywhere. It cannot be undone.") }
         }
-        #if os(macOS)
-        .frame(width: 460, height: 520)
-        #endif
-        .onChange(of: auth.user) { _, u in if u != nil { dismiss() } }
+        .onChange(of: auth.user?.name) { _, n in name = n ?? "" }
     }
 }
 
