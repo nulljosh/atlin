@@ -164,6 +164,9 @@ final class Store {
     var loading = false
     var failed = false
     var saved: [Listing] { didSet { save(saved, "saved") } }
+    // Atlin Pro: a note per saved home, and the last price the feed gave for each. Both stay on this device.
+    var notes: [String: String] = [:] { didSet { save(notes, "notes") } }
+    var latest: [String: Double] = [:] { didSet { save(latest, "latest") } }
 
     // Same four filters as the web app, same defaults.
     var minBeds = 0
@@ -264,12 +267,14 @@ final class Store {
         needsLocate = Self.read("place") as Place? == nil && !UserDefaults.standard.bool(forKey: "noLocate")
         place = Self.read("place") ?? .start
         saved = Self.read("saved") ?? []
+        notes = Self.read("notes") ?? [:]
+        latest = Self.read("latest") ?? [:]
     }
 
     func isSaved(_ l: Listing) -> Bool { saved.contains { $0.id == l.id } }
 
     func toggle(_ l: Listing) {
-        if isSaved(l) { saved.removeAll { $0.id == l.id } } else { saved.insert(l, at: 0) }
+        if isSaved(l) { saved.removeAll { $0.id == l.id }; notes[l.id] = nil; latest[l.id] = nil } else { saved.insert(l, at: 0) }
     }
 
     // merge: a pan into a new city keeps the homes already on screen and adds these.
@@ -300,6 +305,7 @@ final class Store {
                 homes += listings.filter { !seen.contains($0.id) }
             }
             listings = Self.rankByDeal(homes)
+            for h in homes where isSaved(h) && latest[h.id] != h.price { latest[h.id] = h.price }
             if let m = feed.modes, !m.isEmpty { modes = m }
         } catch is CancellationError {
         } catch {

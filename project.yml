@@ -11,8 +11,8 @@ settings:
     # if you put it on a target.
     DEVELOPMENT_TEAM: QMM486NPYC
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "9"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "100"
 targets:
   Atlin:
     type: application
@@ -40,3 +40,24 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Atlin uses your approximate location once, to show rentals near you."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
+  # Buys Atlin Pro from a local test store. Run by .github/workflows/test.yml.
+  AtlinUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ios/UITests
+        excludes: ["*.storekit"]
+      - path: ios/UITests/Atlin.storekit
+        buildPhase: resources
+    dependencies: [{target: Atlin}]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.nulljosh.brick.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Atlin
+schemes:
+  AtlinPro:
+    build: {targets: {Atlin: all, AtlinUITests: [test]}}
+    test: {targets: [AtlinUITests]}
+    shared: true

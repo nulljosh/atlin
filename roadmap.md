@@ -3,7 +3,7 @@
 Open work only. Resume state lives in `docs/LOOP-HANDOFF.md`.
 
 ## Ship
-- [ ] Build 9 clears review, then ship build 10 (iOS and Mac)
+- [ ] 1.1.0 (build 100) with Atlin Pro is built. Submit it in its turn, one submission a week; check the privacy label lists email and name, and deploy the site's privacy page the same day
 - [ ] Test native Google sign-in and Sign in with Apple on a real signed build
 
 ## Listings and QA
