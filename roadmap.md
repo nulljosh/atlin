@@ -22,4 +22,5 @@ Open work only. Resume state lives in `docs/LOOP-HANDOFF.md`.
 - [ ] Refresh landing page etc.
 
 ## Ingested 2026-12-17
+- [ ] Compare Atlin with Zillow and the like, then polish the screens against Mobbin until A+
 - [ ] (Note "Bugle Blackcomb Atlin") App names only, no detail. Question: which job was this for?
