@@ -66,7 +66,8 @@ struct BrowseView: View {
                 ForEach(pins) { l in
                     Annotation(l.priceText, coordinate: .init(latitude: l.lat, longitude: l.lng)) {
                         // A tap opens the home in the sheet, the same page the list opens.
-                        Button { store.opened = l } label: { PricePill(text: l.priceText) }.buttonStyle(.plain)
+                        Button { store.opened = l } label: { PricePill(text: l.priceText).padding(8).contentShape(Rectangle()) }.buttonStyle(.plain)
+                            .accessibilityLabel([l.priceText, l.statsText, l.address ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                     }
                     .annotationTitles(.hidden)
                 }
@@ -215,7 +216,7 @@ struct BrowseView: View {
     private var content: some View {
         map.sheet(isPresented: $sheet) {
             ListingSheet(detent: $detent)
-                .presentationDetents([.height(120), .fraction(0.45), .large], selection: $detent)
+                .presentationDetents([.height(168), .fraction(0.45), .large], selection: $detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.45)))
                 .presentationCornerRadius(Space.card)
                 .interactiveDismissDisabled()
@@ -251,11 +252,42 @@ extension View {
     }
 }
 
+/// Homes, Saved and Settings. The tab bar sits inside the sheet, so it stays at the bottom of the screen at every height.
 struct ListingSheet: View {
+    enum Tab { case homes, saved, settings }
+
     @Environment(Store.self) private var store
     @Environment(Auth.self) private var auth
-    @State private var showAccount = false
-    @State private var showSaved = UserDefaults.standard.bool(forKey: "openSaved")  // `-openSaved YES`, for tests
+    @State private var tab: Tab = UserDefaults.standard.bool(forKey: "openSaved") ? .saved : .homes  // `-openSaved YES`, for tests
+    @Binding var detent: PresentationDetent
+
+    var body: some View {
+        TabView(selection: $tab) {
+            HomesView(detent: $detent)
+                .tabItem { Label("Homes", systemImage: "house") }.tag(Tab.homes)
+            NavigationStack {
+                SavedView().navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
+            }
+            .tabItem { Label("Saved", systemImage: "heart") }.tag(Tab.saved)
+            SettingsView { tab = .homes }
+                .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
+        }
+        .onChange(of: tab) { _, t in if t != .homes { detent = .large } }  // both need the room
+        .onChange(of: store.opened) { _, l in if l != nil { tab = .homes } }  // a price tapped on the map
+        .onChange(of: auth.user) { _, u in
+            // Signing in merges this device's saved homes with the account's, both ways.
+            guard u != nil else { return }
+            let mine = Set(store.saved.map(\.id)), theirs = Set(auth.favorites)
+            for l in store.listings where theirs.contains(l.id) && !mine.contains(l.id) { store.saved.append(l) }
+            Task { await auth.saveFavorites(Array(mine.union(theirs))) }
+        }
+    }
+}
+
+/// Every home on the map, with the town search and the filters.
+struct HomesView: View {
+    @Environment(Store.self) private var store
+    @Environment(Auth.self) private var auth
     @Binding var detent: PresentationDetent
     @State private var query = ""
     @State private var results: [Place] = []
@@ -298,30 +330,17 @@ struct ListingSheet: View {
                 // `-openFirst 1` jumps to the top listing, for screenshots.
                 if n > 0, path.isEmpty, UserDefaults.standard.bool(forKey: "openFirst"), let first = store.visible.first(where: { !$0.photos.isEmpty }) ?? store.visible.first { path = [first] }
             }
-            .onChange(of: store.opened) { _, l in
+            .onChange(of: store.opened, initial: true) { _, l in  // initial: this tab may be created by the tap
                 guard let l else { return }
                 path = [l]; detent = .large; store.opened = nil
             }
             .refreshable { await store.load() }
-            .sheet(isPresented: $showAccount) { AccountView() }
-            .onChange(of: auth.user) { _, u in
-                // Signing in merges this device's saved homes with the account's, both ways.
-                guard u != nil else { return }
-                let mine = Set(store.saved.map(\.id)), theirs = Set(auth.favorites)
-                for l in store.listings where theirs.contains(l.id) && !mine.contains(l.id) { store.saved.append(l) }
-                Task { await auth.saveFavorites(Array(mine.union(theirs))) }
-            }
             .navigationTitle(store.place.name)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
-            .navigationDestination(isPresented: $showSaved) { SavedView() }
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    Button { showSaved = true } label: { Image(systemName: "heart") }
-                        .accessibilityLabel("Saved homes")
-                }
                 if auth.user != nil {
                     ToolbarItem(placement: .primaryAction) {
                         let saved = auth.searches.contains { ($0["id"] as? String) == store.searchID }
@@ -332,10 +351,6 @@ struct ListingSheet: View {
                         } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark") }
                         .accessibilityLabel(saved ? "Remove saved search" : "Save search")
                     }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showAccount = true } label: { Image(systemName: auth.user == nil ? "person.crop.circle" : "person.crop.circle.fill") }
-                        .accessibilityLabel(auth.user == nil ? "Sign in" : "Account")
                 }
                 if store.saleAvailable {
                     ToolbarItem(placement: .primaryAction) {
