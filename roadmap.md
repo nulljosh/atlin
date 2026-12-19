@@ -11,8 +11,6 @@ Open work only. Resume state lives in `docs/LOOP-HANDOFF.md`.
 ## Ingested 2026-11-06
 
 ## Ingested 2026-11-18
-- [ ] QA the app thoroughly and heavily. Map seems crowded/busy (too many overlapping price pins, notes/attachments/2026-11-18/22256-2.png). Images take a while to load (listing cards show placeholders, notes/attachments/2026-11-18/22256-1.png).
-- [ ] How else can we improve UI, UX, accessibility?
 
 ## Ingested 2026-11-23
 
