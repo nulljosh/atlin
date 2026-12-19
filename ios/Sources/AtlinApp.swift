@@ -255,6 +255,7 @@ struct ListingSheet: View {
     @Environment(Store.self) private var store
     @Environment(Auth.self) private var auth
     @State private var showAccount = false
+    @State private var showSaved = UserDefaults.standard.bool(forKey: "openSaved")  // `-openSaved YES`, for tests
     @Binding var detent: PresentationDetent
     @State private var query = ""
     @State private var results: [Place] = []
@@ -315,9 +316,10 @@ struct ListingSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
+            .navigationDestination(isPresented: $showSaved) { SavedView() }
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    NavigationLink { SavedView() } label: { Image(systemName: "heart") }
+                    Button { showSaved = true } label: { Image(systemName: "heart") }
                         .accessibilityLabel("Saved homes")
                 }
                 if auth.user != nil {
@@ -661,22 +663,26 @@ struct ListingDetail: View {
 
 struct SavedView: View {
     @Environment(Store.self) private var store
+    @ObservedObject private var pro = ProStore.shared
 
     var body: some View {
-        Group {
-            if store.saved.isEmpty {
-                ContentUnavailableView("Nothing saved", systemImage: "heart", description: Text("Tap the heart on a home to keep it here."))
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: Space.l) {
-                        ForEach(store.saved) { l in
-                            NavigationLink(value: l) { ListingCard(listing: l) }.buttonStyle(.plain)
-                        }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Space.l) {
+                SavedTools()
+                if store.saved.isEmpty {
+                    ContentUnavailableView("Nothing saved", systemImage: "heart", description: Text("Tap the heart on a home to keep it here."))
+                }
+                ForEach(store.saved) { l in
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        NavigationLink { ListingDetail(listing: l) } label: { ListingCard(listing: l) }.buttonStyle(.plain)
+                        PriceMove(listing: l)
+                        NoteRow(id: l.id)
                     }
-                    .padding(Space.margin)
                 }
             }
+            .padding(Space.margin)
         }
+        .proPlans($pro.showingPlans)
         .navigationTitle("Saved")
     }
 }

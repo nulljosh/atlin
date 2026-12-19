@@ -26,6 +26,10 @@ The service worker fetches the page network-first (vite.config.js), so a deploy 
 the next load. Hashed assets stay precached for offline use.
 
 
+## Atlin Pro (Apple apps, from 1.1.0)
+
+`ios/Sources/AppPro.swift` is the same file in every app; `AtlinPro.swift` has this app's words, the notes, the comparison and the price change. Everything starts on the Saved screen. Keep `ios/UITests/Atlin.storekit` the same as App Store Connect. Money: `docs/MONEY.md`.
+
 ## The loop
 
 Current resume state: `docs/LOOP-HANDOFF.md`. This is the App Store push for Atlin iOS.
