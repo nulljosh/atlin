@@ -7,8 +7,8 @@ The App Store push for Atlin (ex-Brick, ex-Roost). It watches the review queue, 
 ## Where things stand
 
 - 2026-10-31: the landing hero backdrop is blurred and faded so the copy reads, and the H1 is the call to action Start anywhere, linking to listings. Live at atlin.jaybulb.com.
-- Build 9 (iOS and Mac 1.0.0) is WAITING_FOR_REVIEW on ASC app 6824157219. It adds Sign in with Apple, email sign-in, account deletion, synced saves, the location prompt, the blue folded-map icon and the privacy label.
-- Build 10 is built and compiles on iOS and Mac: native Google sign-in, profile, saved searches, Size filter, price drops, the alerts toggle, pin culling and the Mac fixes. It ships after build 9 clears. Mac Return-to-search works in a running app (Langley to Vancouver, 119 homes). Native Google sign-in has not been tested in a running app.
+- Build 9 (iOS and Mac 1.0.0) cleared review. App Store Connect shows 1.0.0 live on iPhone and on Mac (checked 2026-12-22). It adds Sign in with Apple, email sign-in, account deletion, synced saves, the location prompt, the blue folded-map icon and the privacy label.
+- Build 10 is built and compiles on iOS and Mac: native Google sign-in, profile, saved searches, Size filter, price drops, the alerts toggle, pin culling and the Mac fixes. Build 9 has cleared, so build 10 is next. It is not submitted yet. project.yml is already at 1.1.0 (build 100), so the old plan to bump it to 10 is stale. Settle the build number with Joshua before archiving. Mac Return-to-search works in a running app (Langley to Vancouver, 119 homes). Native Google sign-in has not been tested in a running app.
 - Walk score on every home (web live, native in build 10): Overpass counts within 800 m, capped and weighted in src/lib/walk.js, mirrored in ios/Sources/Walk.swift. Overpass refuses Cloudflare Workers (521), so the browser and the apps ask it directly; osm.ch is skipped because it only holds Switzerland. Seen in the running Mac app (Vancouver listing: 100, Very walkable, 30 transit stops, 6 schools).
 - Web has draw-on-map search: a Draw capsule at the top right of the map, trace a loop, only homes inside it stay (count, pins and cards). Clear area undoes it; a new place clears it. iOS and Mac have it too (same Draw capsule, same ray-casting check in Store.swift), QA'd in a running Mac app, ships in build 10.
 - Web at atlin.jaybulb.com has Google and Apple sign-in, price drops, the Size filter, daily saved-search email alerts (toggle in Settings; sender in jaybulb-api, run by a GitHub Action), and translations in all 27 languages with the auth pages localized.
@@ -28,7 +28,7 @@ The App Store push for Atlin (ex-Brick, ex-Roost). It watches the review queue, 
 
 ## Next, in order
 
-1. Watch review for build 9. If Apple rejects, read the reason in Resolution Center, draft replies, and wait for Joshua's yes before sending anything.
+1. Build 9 is live, so nothing to watch there. Ship build 10 (iOS and Mac) once Joshua says yes: archive, upload and submit. Do not send anything to Apple without his yes.
 2. Real-device test of Sign in with Apple on a signed build.
 3. Native Google sign-in: confirm the iOS OAuth client exists, test it in a running app, then ship build 10.
 5. Open issues: #13, #15, #16, #17, #18, #19, #23 and #25. Do not run the roadmap-to-issues sync until its duplicates are sorted, since it would reopen mirrors under new titles.
