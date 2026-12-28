@@ -70,7 +70,8 @@ Photo filters (ad cards, shared logos) live in `src/lib/format.js` and are mirro
 - src/data/listings.js: Per-place seeded listing generation (MLS/IDX shape)
 - src/pages/: Landing, Login, Register, ForgotPassword, Listings, ListingDetail, Settings
 - ios/Sources/Auth.swift: native sign-in against jaybulb-api (Sign in with Apple, email and password, delete account, saved homes synced as the same id list the web keeps). Refresh token in the Keychain
-- ios/Sources/Locator.swift: asks for location once on first launch and starts from the town you are in
+- ios/Sources/Locator.swift: asks for location on every launch and starts from the town you are in (`-noLocate YES` skips it, for tests)
+- Mac UI check without Screen Recording permission: add a temporary `#Preview` around `BrowseView` and render it with the Xcode MCP (`RenderPreview`, interactive, ~12 s delay). Map tiles and the hidden title bar do not show there
 - Photo-less listings show a grey street map thumbnail (web `staticMap` in src/lib/format.js, native `Photo(at:)`). Listings with photos rank first on both
 - src/components/GoogleButton.jsx: Google sign-in on Login and Register (Google Identity Services, id token to jaybulb-api). Origin atlin.jaybulb.com is on the jaybulb-signin web client. Web Apple (Services ID com.heyitsmejosh.websignin) is live. Native Google: OAuth code + PKCE in ASWebAuthenticationSession, iOS client 337798947774-5r4r…apps.googleusercontent.com (also used on Mac), audience added in jaybulb-api. Not yet tested on a signed build
 - Price drops: `functions/api/listings.js` keeps `h/<key>` in KV (id to price, 60 days); a home seen cheaper a day later gets `priceWas`, shown as "Dropped $X" on web and native

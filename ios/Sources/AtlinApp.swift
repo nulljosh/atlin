@@ -237,7 +237,15 @@ struct BrowseView: View {
             ListingSheet(detent: .constant(.large))
                 .frame(width: 400)
                 .background(.regularMaterial)
-            map.overlay(alignment: .topLeading) { PlaceField().padding(Space.m).ignoresSafeArea() }
+            map.overlay(alignment: .topLeading) {
+                HStack(alignment: .top, spacing: Space.s) {
+                    PlaceField()
+                    if store.saleAvailable { ModePill() }
+                }
+                .padding(Space.m)
+                .padding(.trailing, 128)  // room for Draw
+                .ignoresSafeArea()
+            }
         }
         .toolbarBackground(.hidden, for: .windowToolbar)
     }
@@ -341,18 +349,10 @@ struct HomesView: View {
                         systemImage: store.failed ? "wifi.slash" : "house",
                         description: Text(store.failed ? "Check your connection and pull to try again." : "Atlin only shows real listings. Try a bigger town nearby.")
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: Space.l) {
-                            #if os(macOS)
-                            if store.saleAvailable {
-                                Picker("Mode", selection: $store.mode) {
-                                    Text("Rent").tag("rent")
-                                    Text("Buy").tag("sale")
-                                }
-                                .pickerStyle(.segmented).labelsHidden().controlSize(.large)
-                            }
-                            #endif
                             FilterRow()
                             HStack {
                                 Text("\(store.visible.count) listings").font(.footnote).foregroundStyle(.secondary)
@@ -535,6 +535,29 @@ struct FilterRow: View {
 }
 
 #if os(macOS)
+/// Rent or Buy, beside the search: it changes the pins and the list together.
+struct ModePill: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            ForEach([("rent", "Rent"), ("sale", "Buy")], id: \.0) { tag, name in
+                Button { store.mode = tag } label: {
+                    Text(name).font(.subheadline.weight(.semibold))
+                        .frame(width: 56, height: 40)
+                        .foregroundStyle(store.mode == tag ? .white : .primary)
+                        .background(store.mode == tag ? Color.accentColor : .clear, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(store.mode == tag ? .isSelected : [])
+            }
+        }
+        .padding(Space.xs)
+        .glassPill()
+    }
+}
+
 /// The town search, floating on the map. Return takes the top match; Command F focuses it.
 struct PlaceField: View {
     @Environment(Store.self) private var store
@@ -584,7 +607,7 @@ struct PlaceField: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Space.grouped, style: .continuous))
             }
         }
-        .frame(width: 320)
+        .frame(minWidth: 200, maxWidth: 320)
         .background { Button("Search") { focused = true }.keyboardShortcut("f").hidden() }
         .task(id: query) {
             guard query.count > 1 else { results = []; return }
@@ -672,6 +695,12 @@ struct Photo: View {
     }
 
     var body: some View {
+        Color.clear.contentShape(Rectangle())
+            .overlay { picture.allowsHitTesting(false) }
+            .clipped()
+    }
+
+    private var picture: some View {
         AsyncImage(url: resized ?? map) { phase in
             if let image = phase.image, map != nil {
                 image.resizable().scaledToFill()
@@ -734,6 +763,7 @@ struct ListingDetail: View {
     let listing: Listing
     #if os(macOS)
     @State private var shown = 0
+    @Environment(\.dismiss) private var dismiss
     #endif
 
     // Same rule as the web: same mode and bedroom count, within 25% on price.
@@ -837,16 +867,31 @@ struct ListingDetail: View {
         }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-            if let link = listing.url.flatMap(URL.init) {
-                ShareLink(item: link) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+        .toolbar { actions }
+        #else
+        .navigationBarBackButtonHidden(true)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: Space.s) {
+                Button { dismiss() } label: { Label("Back", systemImage: "chevron.left") }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                actions
             }
-            Button { store.toggle(listing); Task { await auth.saveFavorites(store.saved.map(\.id)) } } label: {
-                Image(systemName: store.isSaved(listing) ? "heart.fill" : "heart")
-            }
-            .accessibilityLabel(store.isSaved(listing) ? "Remove from saved" : "Save")
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+            .padding(.horizontal, Space.margin).padding(.vertical, Space.s)
+            .background(.bar)
         }
+        #endif
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let link = listing.url.flatMap(URL.init) {
+            ShareLink(item: link) { Image(systemName: "square.and.arrow.up").frame(width: 16, height: 16) }.accessibilityLabel("Share")
+        }
+        Button { store.toggle(listing); Task { await auth.saveFavorites(store.saved.map(\.id)) } } label: {
+            Image(systemName: store.isSaved(listing) ? "heart.fill" : "heart").frame(width: 16, height: 16)
+        }
+        .accessibilityLabel(store.isSaved(listing) ? "Remove from saved" : "Save")
     }
 }
 
@@ -859,7 +904,11 @@ struct SavedView: View {
             LazyVStack(alignment: .leading, spacing: Space.l) {
                 SavedTools()
                 if store.saved.isEmpty {
+                    #if os(macOS)
+                    ContentUnavailableView("Nothing saved", systemImage: "heart", description: Text("Click the heart on a home to keep it here."))
+                    #else
                     ContentUnavailableView("Nothing saved", systemImage: "heart", description: Text("Tap the heart on a home to keep it here."))
+                    #endif
                 }
                 ForEach(store.saved) { l in
                     VStack(alignment: .leading, spacing: Space.s) {

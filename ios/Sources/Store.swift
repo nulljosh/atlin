@@ -157,7 +157,7 @@ final class Store {
     private static let api = "https://atlin.jaybulb.com/api/listings"
     private let defaults = UserDefaults.standard
 
-    var place: Place { didSet { save(place, "place"); area = nil; if place.countryCode != "US" { mode = "rent" } } }
+    var place: Place { didSet { save(place, "place"); area = nil; if !["US", "CA"].contains(place.countryCode) { mode = "rent" } } }
     var mode = "rent"
     var modes = ["rent"]
     var listings: [Listing] = []

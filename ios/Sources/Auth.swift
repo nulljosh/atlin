@@ -322,16 +322,31 @@ struct SettingsView: View {
                             .keyboardType(.emailAddress).textInputAutocapitalization(.never)
                             #endif
                         SecureField("Password", text: $password).textContentType(creating ? .newPassword : .password)
-                        Button(creating ? "Create account" : "Sign in") {
+                        Button {
                             Task { creating ? await auth.signUp(email: email, password: password) : await auth.signIn(email: email, password: password) }
+                        } label: {
+                            #if os(macOS)
+                            Text(creating ? "Create account" : "Sign in").frame(maxWidth: .infinity)
+                            #else
+                            Text(creating ? "Create account" : "Sign in")
+                            #endif
                         }
+                        #if os(macOS)
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                        #endif
                         .disabled(auth.busy || email.isEmpty || password.count < 8)
                         if !creating {
                             Button("Forgot password?") { Task { await auth.recover(email: email) } }
                                 .disabled(auth.busy || !email.contains("@"))
+                                #if os(macOS)
+                                .buttonStyle(.link)
+                                #endif
                         }
                         Button(creating ? "I have an account" : "Create an account") { creating.toggle(); auth.error = nil; auth.notice = nil }
                             .font(.footnote)
+                            #if os(macOS)
+                            .buttonStyle(.link)
+                            #endif
                     } footer: {
                         if let e = auth.error { Text(e).foregroundStyle(.secondary) } else if let n = auth.notice { Text(n) } else { Text("Browsing never needs an account. Saved homes follow you to the web.") }
                     }
