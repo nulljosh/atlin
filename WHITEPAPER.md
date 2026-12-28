@@ -1,6 +1,6 @@
 # Atlin Technical Whitepaper
 
-**v3.0.0** | October 2026
+**v3.1.0** | December 2026
 
 Atlin puts real homes for rent and for sale on a map, ranks them by how good a deal they are, and shows every price in the local currency and every label in your own language. It runs on the web, iPhone and Mac. The web app is React on Cloudflare Pages. The native app is one SwiftUI target. Both read the same listings endpoint.
 

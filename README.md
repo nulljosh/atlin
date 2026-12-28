@@ -1,9 +1,11 @@
 <img src="public/icon.svg" width="80">
 
-![version](https://img.shields.io/badge/version-v3.0.0-blue)
+![version](https://img.shields.io/badge/version-v3.1.0-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 **Live:** https://atlin.jaybulb.com
+
+**Apps:** [iPhone and Mac on the App Store](https://apps.apple.com/app/id6824157219). Android and desktop builds in `kmp/` are an unpublished prototype.
 
 **Terminal:** `swift build && ./.build/debug/atlin-tui "Vancouver"` — see [tui/](tui/)
 

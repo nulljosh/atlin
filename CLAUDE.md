@@ -1,5 +1,5 @@
 # atlin (ex-Brick, ex-Roost, ex-Hemma)
-v3.0.0, worldwide real estate browsing. Repo: https://github.com/nulljosh/atlin
+Worldwide rentals, homes for sale in Canada and the US. Repo: https://github.com/nulljosh/atlin
 
 ## Rules
 
@@ -25,6 +25,8 @@ npm test
 The service worker fetches the page network-first (vite.config.js), so a deploy shows on
 the next load. Hashed assets stay precached for offline use.
 
+
+Mac QA without an Apple account in Xcode: set `CODE_SIGNING_ALLOWED: "NO"` in `project.yml`, `xcodegen generate`, run, then restore. Sign-in does not work in that build.
 
 ## Atlin Pro (Apple apps, from 1.1.0)
 
@@ -70,6 +72,6 @@ Photo filters (ad cards, shared logos) live in `src/lib/format.js` and are mirro
 - ios/Sources/Auth.swift: native sign-in against jaybulb-api (Sign in with Apple, email and password, delete account, saved homes synced as the same id list the web keeps). Refresh token in the Keychain
 - ios/Sources/Locator.swift: asks for location once on first launch and starts from the town you are in
 - Photo-less listings show a grey street map thumbnail (web `staticMap` in src/lib/format.js, native `Photo(at:)`). Listings with photos rank first on both
-- src/components/GoogleButton.jsx: Google sign-in on Login and Register (Google Identity Services, id token to jaybulb-api). Origin atlin.jaybulb.com is on the jaybulb-signin web client. Web Apple (Services ID com.heyitsmejosh.websignin) is live. Native Google: OAuth code + PKCE in ASWebAuthenticationSession, iOS client 337798947774-5r4r…apps.googleusercontent.com (also used on Mac), audience added in jaybulb-api. Ships in build 10
+- src/components/GoogleButton.jsx: Google sign-in on Login and Register (Google Identity Services, id token to jaybulb-api). Origin atlin.jaybulb.com is on the jaybulb-signin web client. Web Apple (Services ID com.heyitsmejosh.websignin) is live. Native Google: OAuth code + PKCE in ASWebAuthenticationSession, iOS client 337798947774-5r4r…apps.googleusercontent.com (also used on Mac), audience added in jaybulb-api. Not yet tested on a signed build
 - Price drops: `functions/api/listings.js` keeps `h/<key>` in KV (id to price, 60 days); a home seen cheaper a day later gets `priceWas`, shown as "Dropped $X" on web and native
 - Email alerts: Settings (web) and Account (native) toggle `user_metadata.alerts`. jaybulb-api `src/atlin-alerts.js` emails new deals from saved searches; `POST /functions/atlin-alerts` guarded by `x-alerts-secret`, fired daily by `.github/workflows/alerts.yml` (secret `ALERTS_SECRET`). The account has no free cron slots, so no Worker cron
