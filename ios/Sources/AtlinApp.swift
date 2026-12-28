@@ -29,8 +29,15 @@ enum Space {
     static let margin: CGFloat = 20, control: CGFloat = 48, card: CGFloat = 28, grouped: CGFloat = 20
 }
 
+enum Tab { case homes, saved, settings }
+
 struct BrowseView: View {
     @Environment(Store.self) private var store
+    @Environment(Auth.self) private var auth
+    #if os(macOS)
+    @State private var tab: Tab = UserDefaults.standard.bool(forKey: "openSaved") ? .saved : .homes
+    @AppStorage("sidebar") private var sidebar = true
+    #endif
     @State private var camera: MapCameraPosition = .automatic
     @State private var lonSpan = 0.22
     @State private var mapWidth: Double = 390
@@ -112,6 +119,13 @@ struct BrowseView: View {
 
     var body: some View {
         content
+            .onChange(of: auth.user) { _, u in
+                // Signing in merges this device's saved homes with the account's, both ways.
+                guard u != nil else { return }
+                let mine = Set(store.saved.map(\.id)), theirs = Set(auth.favorites)
+                for l in store.listings where theirs.contains(l.id) && !mine.contains(l.id) { store.saved.append(l) }
+                Task { await auth.saveFavorites(Array(mine.union(theirs))) }
+            }
             .task {
                 guard store.needsLocate else { return }
                 store.needsLocate = false
@@ -202,23 +216,81 @@ struct BrowseView: View {
         }
     }
     #else
-    // The Mac gets what the web gets on a wide screen: the list on the left, the map filling the rest.
+    // The Mac: one nav across the bottom of the window, and the page it picks above it.
+    // Home is the map, with a list beside it that can be hidden. The map stays alive under the other pages.
     private var content: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                home.accessibilityHidden(tab != .homes)
+                if tab == .saved {
+                    NavigationStack {
+                        SavedView().navigationDestination(for: Listing.self) { ListingDetail(listing: $0).id($0.id) }
+                    }
+                    .background { Color(nsColor: .windowBackgroundColor).ignoresSafeArea() }
+                }
+                if tab == .settings {
+                    SettingsView { tab = .homes }
+                        .frame(maxWidth: 640).frame(maxWidth: .infinity)
+                        .background { Color(nsColor: .windowBackgroundColor).ignoresSafeArea() }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            Divider()
+            HStack(spacing: 0) {
+                navButton("Home", "house", .homes)
+                navButton("Saved", "heart", .saved)
+                navButton("Profile", "person.crop.circle", .settings)
+            }
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .onChange(of: store.opened) { _, l in if l != nil { sidebar = true } }  // a price tapped on the map opens beside it
+    }
+
+    private var home: some View {
         HStack(spacing: 0) {
-            ListingSheet(detent: .constant(.large))
-                .frame(width: 400)
-                .background(.regularMaterial)
+            if sidebar {
+                HomesView(detent: .constant(.large))
+                    .frame(width: 360)
+                    .background(.regularMaterial)
+            }
             map.overlay(alignment: .topLeading) {
                 HStack(alignment: .top, spacing: Space.s) {
+                    Button { sidebar.toggle() } label: {
+                        Image(systemName: "sidebar.left").font(.body.weight(.semibold))
+                            .frame(width: Space.control, height: Space.control)
+                            .contentShape(Circle())
+                            .glassPill()
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut("s", modifiers: [.command, .control])
+                    .help(sidebar ? "Hide the list" : "Show the list")
+                    .accessibilityLabel(sidebar ? "Hide the list" : "Show the list")
                     PlaceField()
                     if store.saleAvailable { ModePill() }
                 }
                 .padding(Space.m)
+                .padding(.leading, sidebar ? 0 : 72)  // clear of the window buttons
                 .padding(.trailing, 72)  // room for the location button
                 .ignoresSafeArea()
             }
         }
-        .toolbarBackground(.hidden, for: .windowToolbar)
+    }
+
+    private func navButton(_ title: LocalizedStringKey, _ icon: String, _ t: Tab) -> some View {
+        Button { tab = t } label: {
+            VStack(spacing: Space.xs) {
+                Image(systemName: icon).symbolVariant(tab == t ? .fill : .none).font(.title3)
+                Text(title).font(.caption.weight(.medium))
+            }
+            .frame(width: 144).frame(minHeight: 48)
+            .foregroundStyle(tab == t ? Color.accentColor : .secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(tab == t ? .isSelected : [])
     }
     #endif
 }
@@ -239,12 +311,10 @@ extension View {
     }
 }
 
+#if os(iOS)
 /// Home, Saved and Profile. The tab bar sits inside the sheet, so it stays at the bottom of the screen at every height.
 struct ListingSheet: View {
-    enum Tab { case homes, saved, settings }
-
     @Environment(Store.self) private var store
-    @Environment(Auth.self) private var auth
     @State private var tab: Tab = UserDefaults.standard.bool(forKey: "openSaved") ? .saved : .homes  // `-openSaved YES`, for tests
     @Binding var detent: PresentationDetent
 
@@ -254,42 +324,7 @@ struct ListingSheet: View {
         }
     }
 
-    #if os(macOS)
-    private func navButton(_ title: LocalizedStringKey, _ icon: String, _ t: Tab) -> some View {
-        Button { tab = t } label: {
-            VStack(spacing: Space.xs) {
-                Image(systemName: icon).symbolVariant(tab == t ? .fill : .none).font(.title3)
-                Text(title).font(.caption.weight(.medium))
-            }
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(tab == t ? Color.accentColor : .secondary)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(tab == t ? .isSelected : [])
-    }
-    #endif
-
     private var tabs: some View {
-        #if os(macOS)
-        VStack(spacing: 0) {
-            switch tab {
-            case .homes: HomesView(detent: $detent)
-            case .saved: saved
-            case .settings: SettingsView { tab = .homes }
-            }
-        }
-        .frame(maxHeight: .infinity)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 0) {
-                navButton("Home", "house", .homes)
-                navButton("Saved", "heart", .saved)
-                navButton("Profile", "person.crop.circle", .settings)
-            }
-            .padding(.vertical, Space.xs)
-            .background(.bar)
-        }
-        #else
         TabView(selection: $tab) {
             HomesView(detent: $detent)
                 .tabItem { Label("Home", systemImage: "house") }.tag(Tab.homes)
@@ -297,22 +332,15 @@ struct ListingSheet: View {
             SettingsView { tab = .homes }
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.settings)
         }
-        #endif
     }
 
     var body: some View {
         tabs
         .onChange(of: tab) { _, t in if t != .homes { detent = .large } }  // both need the room
         .onChange(of: store.opened) { _, l in if l != nil { tab = .homes } }  // a price tapped on the map
-        .onChange(of: auth.user) { _, u in
-            // Signing in merges this device's saved homes with the account's, both ways.
-            guard u != nil else { return }
-            let mine = Set(store.saved.map(\.id)), theirs = Set(auth.favorites)
-            for l in store.listings where theirs.contains(l.id) && !mine.contains(l.id) { store.saved.append(l) }
-            Task { await auth.saveFavorites(Array(mine.union(theirs))) }
-        }
     }
 }
+#endif
 
 /// Every home on the map, with the town search and the filters.
 struct HomesView: View {
@@ -345,6 +373,10 @@ struct HomesView: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: Space.l) {
+                            #if os(macOS)
+                            Text("Homes \(store.mode == "sale" ? "for sale" : "for rent") in \(store.place.name)")
+                                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                            #endif
                             FilterRow()
                             HStack {
                                 Text("\(store.visible.count) listings").font(.footnote).foregroundStyle(.secondary)
@@ -724,7 +756,7 @@ private extension View {
 struct ListingCard: View {
     let listing: Listing
     #if os(macOS)
-    private static let photoShape = 16.0 / 9.0
+    private static let photoShape = 2.2
     #else
     private static let photoShape = 16.0 / 11.0
     #endif
@@ -865,6 +897,9 @@ struct ListingDetail: View {
                 }
             }
             .padding(.bottom, Space.l)
+            #if os(macOS)
+            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            #endif
         }
         .task(id: listing.id) { store.viewing = listing }
         .onDisappear { if store.viewing?.id == listing.id { store.viewing = nil } }
@@ -899,25 +934,36 @@ struct ListingDetail: View {
 }
 
 struct SavedView: View {
+    #if os(macOS)
+    private static let columns = [GridItem(.adaptive(minimum: 260, maximum: 360), spacing: Space.l, alignment: .top)]
+    #else
+    private static let columns = [GridItem(.flexible())]
+    #endif
     @Environment(Store.self) private var store
     @ObservedObject private var pro = ProStore.shared
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.l) {
+                #if os(macOS)
+                Text("Saved homes").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                #endif
                 SavedTools()
                 if store.saved.isEmpty {
                     #if os(macOS)
                     ContentUnavailableView("Nothing saved", systemImage: "heart", description: Text("Click the heart on a home to keep it here."))
+                        .frame(maxWidth: .infinity)
                     #else
                     ContentUnavailableView("Nothing saved", systemImage: "heart", description: Text("Tap the heart on a home to keep it here."))
                     #endif
                 }
-                ForEach(store.saved) { l in
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        NavigationLink { ListingDetail(listing: l) } label: { ListingCard(listing: l) }.buttonStyle(.plain)
-                        PriceMove(listing: l)
-                        NoteRow(id: l.id)
+                LazyVGrid(columns: Self.columns, alignment: .leading, spacing: Space.l) {
+                    ForEach(store.saved) { l in
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            NavigationLink { ListingDetail(listing: l) } label: { ListingCard(listing: l) }.buttonStyle(.plain)
+                            PriceMove(listing: l)
+                            NoteRow(id: l.id)
+                        }
                     }
                 }
             }
