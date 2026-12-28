@@ -62,3 +62,10 @@ export function visibleForZoom(listings, zoom, labelFor = () => '') {
 export function insideBounds({ lat, lng }, [[s, w], [n, e]]) {
   return lat >= s && lat <= n && lng >= w && lng <= e
 }
+
+// A place small enough to frame on its own (Brookswood, not Vancouver): its box as bounds, else null.
+export function neighbourhood({ bbox } = {}) {
+  if (!bbox) return null
+  const [s, w, n, e] = bbox
+  return n - s <= 0.08 && e - w <= 0.12 ? [[s, w], [n, e]] : null
+}

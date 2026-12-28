@@ -69,18 +69,20 @@ function MapMarkers({ listings, favorites }) {
 
 // Browsing to a new city has to move the map; Leaflet keeps its own view state.
 // Once homes arrive, frame them rather than the place's centre point.
-function RecenterOn({ place, listings }) {
+function RecenterOn({ place, listings, focus, panel }) {
   const map = useMap()
   const first = listings[0]?.id
   useEffect(() => {
     if (place.fromMap) return   // the person moved the map here; leave it where they put it
-    if (!listings.length) map.setView([place.lat, place.lng], 12)
+    if (!focus && !listings.length) map.setView([place.lat, place.lng], 12)
     // Keep the homes out from under the glass panel: left of it on desktop, above it on phones.
     else {
       const phone = window.innerWidth <= 700
-      map.fitBounds(listings.map(l => [l.lat, l.lng]), {
-        paddingTopLeft: phone ? [24, 130] : [Math.min(480, window.innerWidth / 2), 100],
-        paddingBottomRight: phone ? [24, window.innerHeight * 0.64] : [48, 48],
+      // A neighbourhood's edges may run a little off screen; that buys a whole zoom level.
+      map.fitBounds(focus ? L.latLngBounds(focus).pad(-0.2) : listings.map(l => [l.lat, l.lng]), {
+        paddingTopLeft: phone ? [24, 80] : [panel ? Math.min(480, window.innerWidth / 2) : 48, 100],
+        // The sheet starts 38% down, below the page's top padding.
+        paddingBottomRight: phone ? [24, Math.max(0, map.getSize().y - window.innerHeight * 0.38 - 64)] : [48, 48],
         maxZoom: 14
       })
     }
@@ -112,7 +114,7 @@ function MapMoves({ byPerson, onMove }) {
   return null
 }
 
-export default function MapView({ listings, frame = listings, favorites, place, onMove }) {
+export default function MapView({ listings, frame = listings, favorites, place, focus, panel, onMove }) {
   const { t } = useI18n()
   const mapRef = useRef(null)
   const byPerson = useRef(false)
@@ -149,7 +151,7 @@ export default function MapView({ listings, frame = listings, favorites, place, 
           url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
         />}
         <ZoomControl position="bottomright" />
-        <RecenterOn place={place} listings={frame} />
+        <RecenterOn place={place} listings={frame} focus={focus} panel={panel} />
         {onMove && <MapMoves byPerson={byPerson} onMove={onMove} />}
         <MapMarkers listings={listings} favorites={favorites} />
       </MapContainer>

@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { walkNear, walkLabel } from '../lib/walk'
 import { usePlace } from '../context/PlaceContext'
+import { useSavedHomes } from '../lib/savedHomes'
 import { listingFormatters, thumb, staticMap, openHouse } from '../lib/format'
 import { formatMoney } from '../lib/market'
 import ListingCard from '../components/ListingCard'
@@ -15,7 +16,8 @@ export default function ListingDetail() {
   const navigate = useNavigate()
   const { listings, fetching } = usePlace()
   const { language, t } = useI18n()
-  const listing = listings.find(l => l.id === id)
+  const saved = useSavedHomes()
+  const listing = listings.find(l => l.id === id) || saved.find(l => l.id === id)
   const { toggle, isFavorite } = useFavorites()
   const [photoIdx, setPhotoIdx] = useState(0)
   const [copied, setCopied] = useState(false)

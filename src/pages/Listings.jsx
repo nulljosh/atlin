@@ -9,17 +9,21 @@ import MapView from '../components/MapView'
 import ListingCard from '../components/ListingCard'
 import AskBar from '../components/AskBar'
 import { scoreDeals } from '../lib/deals'
-import { insideBounds } from '../lib/mapPins'
+import { insideBounds, neighbourhood } from '../lib/mapPins'
 import { placeAt } from '../lib/geo'
+import { useSavedHomes } from '../lib/savedHomes'
 import './Listings.css'
 
 export default function Listings() {
   const { filters } = useFilters()
   const { favorites, favoriteSet } = useFavorites()
-  const { place, setPlace, listings, isLive, fetching, streetsUnavailable } = usePlace()
+  const { place, setPlace, mode, listings, isLive, fetching, streetsUnavailable } = usePlace()
   const { t, language } = useI18n()
 
   const [askCount, setAskCount] = useState(0)
+  useSavedHomes()  // keeps a copy of each saved home, so Saved can show it from any town
+  const [panel, setPanel] = useState(() => localStorage.getItem('atlin-panel') !== 'hidden')
+  const togglePanel = () => { localStorage.setItem('atlin-panel', panel ? 'hidden' : 'shown'); setPanel(!panel) }
   // iPhone Safari runs out of memory drawing every card at once (and the landing
   // page runs this view a second time in its iframe). Draw a page, add on demand.
   const embed = document.documentElement.classList.contains('embed')
@@ -32,9 +36,34 @@ export default function Listings() {
   // The list follows the map. A refit from a search or a filter shows everything again.
   const [view, setView] = useState(null)
   useEffect(() => { if (!place.fromMap) setView(null) }, [place.id, place.fromMap, filtered])
+  const focus = useMemo(() => neighbourhood(place), [place.id])
   const shownHomes = useMemo(() => {
-    return view ? filtered.filter(l => insideBounds(l, view)) : filtered
-  }, [filtered, view])
+    if (view) return filtered.filter(l => insideBounds(l, view))
+    // A neighbourhood starts with its own homes; one with next to none shows the town's.
+    // Pins are rough, so count the streets just outside its box too.
+    const [[s, w], [n, e]] = focus || [[0, 0], [0, 0]], h = (n - s) / 4, r = (e - w) / 4
+    const near = focus ? filtered.filter(l => insideBounds(l, [[s - h, w - r], [n + h, e + r]])) : []
+    return near.length >= 3 ? near : filtered
+  }, [filtered, view, focus])
+
+  // Start on the neighbourhood the person is in, once a visit. Someone who already picked a town
+  // is not asked, and picking one while the fix is on its way wins.
+  const current = useRef(place.id)
+  current.current = place.id
+  useEffect(() => {
+    if (embed || !navigator.geolocation || sessionStorage.getItem('atlin-located')) return
+    const from = place.id
+    const start = async () => {
+      const state = await navigator.permissions?.query({ name: 'geolocation' }).then(p => p.state).catch(() => 'prompt')
+      if (state === 'denied' || (state !== 'granted' && localStorage.getItem('atlin-place'))) return
+      sessionStorage.setItem('atlin-located', '1')
+      navigator.geolocation.getCurrentPosition(async p => {
+        const here = await placeAt(p.coords.latitude, p.coords.longitude, language, undefined, 14).catch(() => null)
+        if (here && current.current === from) setPlace(here)
+      }, () => {}, { maximumAge: 600000, timeout: 10000 })
+    }
+    start()
+  }, [])
 
   // Panning out of the place loads the city under the map. Nominatim allows one request a second, hence the wait.
   const lookup = useRef(null)
@@ -57,8 +86,13 @@ export default function Listings() {
   return (
     <main className="page browse">
       {/* The map is the backdrop; everything else floats over it on glass. */}
-      <MapView listings={shownHomes} frame={filtered} favorites={favorites} place={place} onMove={onMove} />
-      <div className="browse-panel">
+      <MapView listings={shownHomes} frame={filtered} favorites={favorites} place={place} focus={focus} panel={panel} onMove={onMove} />
+      <button className={`panel-toggle${panel ? ' open' : ''}`} aria-expanded={panel} aria-controls="browse-panel" onClick={togglePanel}
+        aria-label={t(panel ? 'panel_hide' : 'panel_show')} title={t(panel ? 'panel_hide' : 'panel_show')}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></svg>
+      </button>
+      <div id="browse-panel" className={`browse-panel${panel ? '' : ' closed'}`}>
+      <h1 className="browse-title">{t(mode === 'sale' ? 'title_sale' : 'title_rent', { place: place.name })}</h1>
       <AskBar resultCount={shownHomes.length} onAnswer={() => setAskCount(n => n + 1)} />
       <FilterBar resultCount={shownHomes.length} />
       {fetching && <p className="listings-notice listings-fetching" role="status">{t('fetching_listings', { place: place.name })}</p>}

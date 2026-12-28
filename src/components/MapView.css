@@ -90,7 +90,4 @@
 }
 .map-locate:focus-visible { outline: 4px solid color-mix(in srgb, #0071e3 30%, transparent); }
 html.embed .map-locate { display: none; }
-/* Phones: the nav wraps to two rows (Nav.css sets 112px without touching --nav). */
-@media (max-width: 700px) {
-  .map-locate { top: calc(112px + var(--s3)); }
-}
+@media (min-width: 1024px) { .map-locate { top: calc(var(--nav) + var(--s6)); right: var(--s6); } }

@@ -1,5 +1,5 @@
 import assert from 'node:assert'
-import { visibleForZoom, capForZoom, insideBounds } from './mapPins.js'
+import { visibleForZoom, capForZoom, insideBounds, neighbourhood } from './mapPins.js'
 
 const listings = Array.from({ length: 60 }, (_, i) => ({ id: i, lat: 49 + i / 1000, lng: -123 }))
 
@@ -27,6 +27,11 @@ const dense = Array.from({ length: 20 }, (_, id) => ({ id, lat: 49, lng: -123 })
 assert.equal(visibleForZoom(dense, 12, () => 'CA$500K').length, 1)
 const separate = Array.from({ length: 4 }, (_, id) => ({ id, lat: 49, lng: -123 + id * 0.1 }))
 assert.equal(visibleForZoom(separate, 12, () => 'CA$500K').length, 4)
+
+// Brookswood is framed on its own; Vancouver is framed by its homes.
+assert.deepEqual(neighbourhood({ bbox: [49.0547, -122.6896, 49.0947, -122.6496] }), [[49.0547, -122.6896], [49.0947, -122.6496]])
+assert.equal(neighbourhood({ bbox: [49.198, -123.225, 49.317, -123.023] }), null)
+assert.equal(neighbourhood({}), null)
 
 console.log('mapPins: ok')
 

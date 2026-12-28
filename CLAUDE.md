@@ -58,6 +58,9 @@ Photo filters (ad cards, shared logos) live in `src/lib/format.js` and are mirro
 - src/context/FavoritesContext.jsx: Favorites with localStorage sync
 - src/context/FiltersContext.jsx: Price, beds, type, sort filters
 - src/lib/market.js: Per-country currency, units, price levels
+- src/components/Nav.jsx: the top bar (mark, search) and `Tabs`, the bottom nav (Home, Saved, Profile), same three as the apps
+- src/lib/savedHomes.js, src/pages/Saved.jsx: saved homes from any town. The account keeps ids, so this browser keeps a copy of each home
+- src/pages/Listings.jsx: starts on the visitor's neighbourhood once a visit (`placeAt` zoom 14), and the list hides (`atlin-panel`)
 - src/components/MapView.jsx: Leaflet map with price pill markers
 - src/lib/geo.js: Nominatim place search + Overpass streets (mirrors, 30d cache)
 - src/lib/mapPins.js: Which pins survive at a given zoom

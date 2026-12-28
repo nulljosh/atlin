@@ -65,9 +65,10 @@ function toPlace(r) {
 }
 
 // The city under a map position, shaped like a search result.
-export async function placeAt(lat, lng, language = 'en', signal) {
+// zoom 10 answers with the town, 14 with the neighbourhood.
+export async function placeAt(lat, lng, language = 'en', signal, zoom = 10) {
   const url = `https://nominatim.openstreetmap.org/reverse?${new URLSearchParams({
-    lat, lon: lng, zoom: '10', format: 'jsonv2', addressdetails: '1', 'accept-language': language
+    lat, lon: lng, zoom: String(zoom), format: 'jsonv2', addressdetails: '1', 'accept-language': language
   })}`
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' } })
   if (!res.ok) return null

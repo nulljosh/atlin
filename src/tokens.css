@@ -21,6 +21,7 @@
   --margin: 20px;
   --control: 48px;
   --nav: 64px;
+  --tabs: 64px;
 
   /* radii: cards 28, grouped lists 20, controls fully round */
   --radius-card: 28px;

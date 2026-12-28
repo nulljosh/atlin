@@ -348,8 +348,7 @@ a:hover {
 
 /* Responsive: phone first, the margin stays 20 */
 @media (max-width: 700px) {
-  .page { padding-top: calc(112px + var(--s4)); }
-  .page-auth { padding-top: calc(112px + var(--s4)); align-items: flex-start; }
+  .page-auth { align-items: flex-start; }
 }
 
 @media (min-width: 1024px) {
