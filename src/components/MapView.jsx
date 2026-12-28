@@ -1,6 +1,6 @@
 import 'leaflet/dist/leaflet.css'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { MapContainer, TileLayer, Marker, Popup, ZoomControl, Polygon, Polyline, useMap, useMapEvents } from 'react-leaflet'
+import { useEffect, useRef, useState } from 'react'
+import { MapContainer, TileLayer, Marker, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
 import { useNavigate } from 'react-router-dom'
 import L from 'leaflet'
 import { listingFormatters, thumb } from '../lib/format'
@@ -112,38 +112,7 @@ function MapMoves({ byPerson, onMove }) {
   return null
 }
 
-// Draw-on-map search. While drawing, the map stops panning and a drag traces a
-// loop; letting go closes it and hands the points up to filter the homes.
-function DrawArea({ drawing, onDone }) {
-  const map = useMap()
-  const [trace, setTrace] = useState([])
-  useEffect(() => {
-    if (!drawing) return
-    const el = map.getContainer()
-    map.dragging.disable()
-    map.touchZoom.disable()
-    el.classList.add('drawing')
-    let pts = null
-    const at = e => { const p = map.mouseEventToLatLng(e); return [p.lat, p.lng] }
-    const down = e => { pts = [at(e)]; setTrace(pts); el.setPointerCapture(e.pointerId) }
-    const move = e => { if (pts) { pts = [...pts, at(e)]; setTrace(pts) } }
-    const up = () => { if (!pts) return; onDone(pts.length > 2 ? pts : null); pts = null; setTrace([]) }
-    el.addEventListener('pointerdown', down)
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up)
-    return () => {
-      el.removeEventListener('pointerdown', down)
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', up)
-      el.classList.remove('drawing')
-      map.dragging.enable()
-      map.touchZoom.enable()
-    }
-  }, [drawing, map, onDone])
-  return trace.length > 1 ? <Polyline positions={trace} pathOptions={{ color: '#0071e3', weight: 3 }} /> : null
-}
-
-export default function MapView({ listings, frame = listings, favorites, place, area, onArea, onMove }) {
+export default function MapView({ listings, frame = listings, favorites, place, onMove }) {
   const { t } = useI18n()
   const mapRef = useRef(null)
   const byPerson = useRef(false)
@@ -153,8 +122,6 @@ export default function MapView({ listings, frame = listings, favorites, place, 
     () => setNoLocation(true),
     { maximumAge: 60000, timeout: 10000 }
   )
-  const [drawing, setDrawing] = useState(false)
-  const finish = useCallback(pts => { setDrawing(false); if (pts) onArea(pts) }, [onArea])
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)')
@@ -184,19 +151,8 @@ export default function MapView({ listings, frame = listings, favorites, place, 
         <ZoomControl position="bottomright" />
         <RecenterOn place={place} listings={frame} />
         {onMove && <MapMoves byPerson={byPerson} onMove={onMove} />}
-        {onArea && <DrawArea drawing={drawing} onDone={finish} />}
-        {area && <Polygon positions={area} pathOptions={{ color: '#0071e3', weight: 2, fillOpacity: 0.08 }} />}
         <MapMarkers listings={listings} favorites={favorites} />
       </MapContainer>
-      {onArea && (
-        <button
-          className={`map-draw${drawing ? ' active' : ''}`}
-          aria-pressed={drawing}
-          onClick={() => area ? onArea(null) : setDrawing(d => !d)}
-        >
-          {area ? t('clear_area') : drawing ? t('drawing_area') : t('draw_area')}
-        </button>
-      )}
       {onMove && (
         <button className="map-locate" onClick={locate} aria-label={t(noLocation ? 'location_unavailable' : 'current_location')} title={t(noLocation ? 'location_unavailable' : 'current_location')}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.4 2.6 2.9 10.4c-1 .4-.9 1.9.2 2.1l7.6 1.7 1.7 7.6c.2 1.1 1.7 1.2 2.1.2l7.8-18.5c.4-.9-.5-1.8-1.4-1.4Z"/></svg>

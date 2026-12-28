@@ -61,62 +61,29 @@ struct BrowseView: View {
         return out
     }
 
-    @State private var drawing = false
-    @State private var trace: [CLLocationCoordinate2D] = []
-
     private var map: some View {
-        MapReader { proxy in
-            Map(position: $camera, interactionModes: drawing ? [] : .all) {
-                ForEach(pins) { l in
-                    Annotation(l.priceText, coordinate: .init(latitude: l.lat, longitude: l.lng)) {
-                        // A tap opens the home in the sheet, the same page the list opens.
-                        Button { store.opened = l } label: { PricePill(text: l.priceText).padding(8).contentShape(Rectangle()) }.buttonStyle(.plain)
-                            .accessibilityLabel([l.priceText, l.statsText, l.address ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
-                    }
-                    .annotationTitles(.hidden)
+        Map(position: $camera) {
+            ForEach(pins.filter { $0.id != store.viewing?.id }) { l in
+                Annotation(l.priceText, coordinate: .init(latitude: l.lat, longitude: l.lng)) {
+                    // A tap opens the home in the sheet, the same page the list opens.
+                    Button { store.opened = l } label: { PricePill(text: l.priceText).padding(8).contentShape(Rectangle()) }.buttonStyle(.plain)
+                        .accessibilityLabel([l.priceText, l.statsText, l.address ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
                 }
-                if let area = store.area {
-                    MapPolygon(coordinates: (area + [area[0]]).map { .init(latitude: $0.lat, longitude: $0.lng) })
-                        .foregroundStyle(Color.accentColor.opacity(0.08))
-                        .stroke(Color.accentColor, lineWidth: 2)
-                }
-                if trace.count > 1 {
-                    MapPolyline(coordinates: trace).stroke(Color.accentColor, lineWidth: 2)
-                }
+                .annotationTitles(.hidden)
             }
-            .mapStyle(.standard(pointsOfInterest: .excludingAll))
-            .onMapCameraChange(frequency: .onEnd) { cameraSettled($0.region) }
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { mapWidth = $0 }
-            // While drawing, a finger or the pointer traces a loop; letting go keeps the homes inside it.
-            .overlay {
-                if drawing {
-                    Color.clear.contentShape(Rectangle()).gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { if let c = proxy.convert($0.location, from: .local) { trace.append(c) } }
-                            .onEnded { _ in
-                                if trace.count > 2 { store.area = trace.map { ($0.latitude, $0.longitude) } }
-                                trace = []; drawing = false
-                            }
-                    )
+            if let v = store.viewing {
+                Annotation(v.priceText, coordinate: .init(latitude: v.lat, longitude: v.lng)) {
+                    PricePill(text: v.priceText, selected: true).accessibilityLabel("\(v.priceText), open now")
                 }
+                .annotationTitles(.hidden)
             }
-            .ignoresSafeArea()
         }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .onMapCameraChange(frequency: .onEnd) { cameraSettled($0.region) }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { mapWidth = $0 }
+        .ignoresSafeArea()
         .overlay(alignment: .topTrailing) {
             VStack(alignment: .trailing, spacing: Space.s) {
-                Button {
-                    if store.area != nil { store.area = nil } else { drawing.toggle() }
-                } label: {
-                    Label(store.area != nil ? "Clear area" : drawing ? "Trace a loop on the map" : "Draw",
-                          systemImage: store.area != nil ? "xmark" : "scribble")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, Space.m)
-                        .frame(height: Space.control)
-                        .foregroundStyle(drawing ? .white : .primary)
-                        .background(drawing ? Color.accentColor : .clear, in: Capsule())
-                        .glassPill()
-                }
-                .buttonStyle(.plain)
                 Button(action: locate) {
                     Image(systemName: "location.fill").accessibilityLabel("Current location")
                         .font(.body.weight(.semibold))
@@ -125,6 +92,7 @@ struct BrowseView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Current location")
+                .help("Go to where you are")
                 if let note {
                     Text(note)
                         .font(.footnote)
@@ -183,8 +151,8 @@ struct BrowseView: View {
     // Nominatim allows one request a second, so wait a second after the move before asking.
     private func personMoved(to c: CLLocationCoordinate2D, lonSpan span: Double) {
         lookup?.cancel()
-        // Zoomed out past zoom 10, drawing a loop, or still inside the town: nothing to load (same rules as Listings.jsx).
-        guard span <= 360.0 / 1024, store.area == nil else { return }
+        // Zoomed out past zoom 10 or still inside the town: nothing to load (same rules as Listings.jsx).
+        guard span <= 360.0 / 1024 else { return }
         if let b = store.place.bounds, b.contains(c.latitude, c.longitude) { return }
         lookup = Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
@@ -243,7 +211,7 @@ struct BrowseView: View {
                     if store.saleAvailable { ModePill() }
                 }
                 .padding(Space.m)
-                .padding(.trailing, 128)  // room for Draw
+                .padding(.trailing, 72)  // room for the location button
                 .ignoresSafeArea()
             }
         }
@@ -279,7 +247,7 @@ struct ListingSheet: View {
 
     private var saved: some View {
         NavigationStack {
-            SavedView().navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
+            SavedView().navigationDestination(for: Listing.self) { ListingDetail(listing: $0).id($0.id) }
         }
     }
 
@@ -344,11 +312,13 @@ struct HomesView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if store.listings.isEmpty {
-                    ContentUnavailableView(
-                        store.failed ? "Could not load listings" : "No listings here yet",
-                        systemImage: store.failed ? "wifi.slash" : "house",
-                        description: Text(store.failed ? "Check your connection and pull to try again." : "Atlin only shows real listings. Try a bigger town nearby.")
-                    )
+                    ContentUnavailableView {
+                        Label(store.failed ? "Could not load listings" : "No listings here yet", systemImage: store.failed ? "wifi.slash" : "house")
+                    } description: {
+                        Text(store.failed ? "Check your connection." : "Atlin only shows real listings. Try a bigger town nearby.")
+                    } actions: {
+                        if store.failed { Button("Try again") { Task { await store.load() } }.buttonStyle(.borderedProminent) }
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
@@ -362,7 +332,13 @@ struct HomesView: View {
                                 #endif
                             }
                             if store.visible.isEmpty {
-                                ContentUnavailableView("Nothing matches", systemImage: "line.3.horizontal.decrease", description: Text("Loosen a filter."))
+                                ContentUnavailableView {
+                                    Label("Nothing matches", systemImage: "line.3.horizontal.decrease")
+                                } description: {
+                                    Text("Loosen a filter or move the map.")
+                                } actions: {
+                                    if store.filtered { Button("Clear filters") { store.clearFilters() }.buttonStyle(.borderedProminent) }
+                                }
                             }
                             ForEach(store.visible) { l in
                                 NavigationLink(value: l) { ListingCard(listing: l) }.buttonStyle(.plain)
@@ -386,7 +362,7 @@ struct HomesView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
+            .navigationDestination(for: Listing.self) { ListingDetail(listing: $0).id($0.id) }
             #if os(iOS)
             .toolbar {
                 if auth.user != nil { ToolbarItem(placement: .primaryAction) { saveSearch } }
@@ -657,13 +633,16 @@ struct FilterMenu<Content: View>: View {
 
 struct PricePill: View {
     let text: String
+    var selected = false
 
     var body: some View {
         Text(text)
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, Space.s).padding(.vertical, 5)
-            .background(Color.accentColor, in: Capsule())
-            .foregroundStyle(.white)
+            .background(selected ? Color.white : Color.accentColor, in: Capsule())
+            .foregroundStyle(selected ? Color.accentColor : Color.white)
+            .overlay { if selected { Capsule().strokeBorder(Color.accentColor, lineWidth: 2) } }
+            .scaleEffect(selected ? 1.25 : 1)
     }
 }
 
@@ -865,6 +844,8 @@ struct ListingDetail: View {
             }
             .padding(.bottom, Space.l)
         }
+        .task(id: listing.id) { store.viewing = listing }
+        .onDisappear { if store.viewing?.id == listing.id { store.viewing = nil } }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { actions }

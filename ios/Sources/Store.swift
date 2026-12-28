@@ -141,23 +141,12 @@ private struct NominatimHit: Decodable {
 
 typealias Point = (lat: Double, lng: Double)
 
-// Ray casting, the same check as insideArea in src/lib/mapPins.js.
-func insideArea(_ p: Point, _ area: [Point]) -> Bool {
-    var inside = false, j = area.count - 1
-    for i in area.indices {
-        let a = area[i], b = area[j]
-        if (a.lat > p.lat) != (b.lat > p.lat), p.lng < (b.lng - a.lng) * (p.lat - a.lat) / (b.lat - a.lat) + a.lng { inside.toggle() }
-        j = i
-    }
-    return inside
-}
-
 @MainActor @Observable
 final class Store {
     private static let api = "https://atlin.jaybulb.com/api/listings"
     private let defaults = UserDefaults.standard
 
-    var place: Place { didSet { save(place, "place"); area = nil; if !["US", "CA"].contains(place.countryCode) { mode = "rent" } } }
+    var place: Place { didSet { save(place, "place"); if !["US", "CA"].contains(place.countryCode) { mode = "rent" } } }
     var mode = "rent"
     var modes = ["rent"]
     var listings: [Listing] = []
@@ -177,10 +166,13 @@ final class Store {
     var sort = SortMode.deal
     var dealsOnly = false
     var freshOnly = false
-    // A loop drawn on the map, as (lat, lng) points. Only homes inside it show.
-    var area: [Point]? = nil
     // A map pin tapped; the list sheet opens that home.
     var opened: Listing? = nil
+    // The home whose page is open, so the map can show which pin it is.
+    var viewing: Listing? = nil
+
+    var filtered: Bool { minBeds > 0 || minBaths > 0 || minSqft > 0 || type != nil || maxPrice != nil || dealsOnly || freshOnly }
+    func clearFilters() { minBeds = 0; minBaths = 0; minSqft = 0; type = nil; maxPrice = nil; sort = .deal; dealsOnly = false; freshOnly = false }
     // The map as the person left it. The list shows the homes on screen; nil until the camera first settles.
     var view: Bounds? = nil
     // Set just before a place comes from a pan: its homes merge into the ones on screen and the camera stays put.
@@ -227,7 +219,6 @@ final class Store {
         let rows = listings.filter { l in
             (minBeds == 0 || l.beds >= Double(minBeds)) && (minBaths == 0 || l.baths >= minBaths) && (minSqft == 0 || l.sqft >= minSqft) && (type == nil || l.type == type) && (maxPrice == nil || l.price <= maxPrice!)
                 && (!dealsOnly || l.deal >= 5) && (!freshOnly || (l.listedDaysAgo ?? 99) <= 7)
-                && (area.map { insideArea((l.lat, l.lng), $0) } ?? true)
                 && (view?.contains(l.lat, l.lng) ?? true)
         }
         // Screenshots only: homes with a real photo first, so the store images are not placeholders.

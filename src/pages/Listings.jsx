@@ -9,7 +9,7 @@ import MapView from '../components/MapView'
 import ListingCard from '../components/ListingCard'
 import AskBar from '../components/AskBar'
 import { scoreDeals } from '../lib/deals'
-import { insideArea, insideBounds } from '../lib/mapPins'
+import { insideBounds } from '../lib/mapPins'
 import { placeAt } from '../lib/geo'
 import './Listings.css'
 
@@ -29,16 +29,12 @@ export default function Listings() {
     () => filterListings(scored, filters, favoriteSet),
     [scored, filters, favoriteSet]
   )
-  // A loop drawn on the map narrows the homes to inside it; a new place clears it.
-  const [area, setArea] = useState(null)
-  useEffect(() => setArea(null), [place.id])
   // The list follows the map. A refit from a search or a filter shows everything again.
   const [view, setView] = useState(null)
   useEffect(() => { if (!place.fromMap) setView(null) }, [place.id, place.fromMap, filtered])
   const shownHomes = useMemo(() => {
-    const inArea = area ? filtered.filter(l => insideArea([l.lat, l.lng], area)) : filtered
-    return view ? inArea.filter(l => insideBounds(l, view)) : inArea
-  }, [filtered, area, view])
+    return view ? filtered.filter(l => insideBounds(l, view)) : filtered
+  }, [filtered, view])
 
   // Panning out of the place loads the city under the map. Nominatim allows one request a second, hence the wait.
   const lookup = useRef(null)
@@ -46,7 +42,7 @@ export default function Listings() {
   const onMove = useCallback(({ bounds, center, zoom }) => {
     setView(bounds)
     lookup.current?.abort()
-    if (area || zoom < 10 || !place.bbox) return
+    if (zoom < 10 || !place.bbox) return
     const [s, w, n, e] = place.bbox
     if (center.lat > s && center.lat < n && center.lng > w && center.lng < e) return
     const controller = lookup.current = new AbortController()
@@ -56,12 +52,12 @@ export default function Listings() {
         .then(next => { if (next && next.id !== place.id) setPlace({ ...next, fromMap: true }) })
         .catch(() => {})
     }, 1000)
-  }, [area, place.id, place.bbox, language, setPlace])
+  }, [place.id, place.bbox, language, setPlace])
 
   return (
     <main className="page browse">
       {/* The map is the backdrop; everything else floats over it on glass. */}
-      <MapView listings={shownHomes} frame={filtered} favorites={favorites} place={place} area={area} onArea={setArea} onMove={onMove} />
+      <MapView listings={shownHomes} frame={filtered} favorites={favorites} place={place} onMove={onMove} />
       <div className="browse-panel">
       <AskBar resultCount={shownHomes.length} onAnswer={() => setAskCount(n => n + 1)} />
       <FilterBar resultCount={shownHomes.length} />
