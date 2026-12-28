@@ -12,8 +12,11 @@
 
 /* The hero matches Joshua Tree's: a full blue sky, big two-tone type, and the real app rising out of the bottom.
    The app is inert and drifts slower than the page (Landing.jsx). Blue only: brand/BRAND.md. */
-.landing-hero::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, #06234a 0%, #0a3a78 45%, #2673c8 74%, rgba(38, 115, 200, 0) 90%); }
-.landing-app { position: absolute; inset: 74% 0 0; z-index: 0; pointer-events: none; transform: translate3d(0, var(--py, 0), 0); will-change: transform; }
+.landing-hero { background: linear-gradient(180deg, #06234a 0%, #092f64 26%, #0d4489 44%, #1c62b0 58%, #4a88cb 70%, #86afda 80%, #bcd0e8 89%, var(--bg) 100%); }
+/* No scrim: the app itself fades in, so map and sky share one long blend. */
+.landing-app { position: absolute; inset: 46% 0 0; z-index: 0; pointer-events: none; transform: translate3d(0, var(--py, 0), 0); will-change: transform;
+  -webkit-mask-image: linear-gradient(transparent 4%, rgba(0, 0, 0, .1) 24%, rgba(0, 0, 0, .35) 44%, rgba(0, 0, 0, .72) 64%, #000 86%);
+  mask-image: linear-gradient(transparent 4%, rgba(0, 0, 0, .1) 24%, rgba(0, 0, 0, .35) 44%, rgba(0, 0, 0, .72) 64%, #000 86%); }
 .landing-app iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg2); }
 
 .landing-hero-copy {
