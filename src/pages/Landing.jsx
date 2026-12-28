@@ -13,6 +13,8 @@ const features = [
 
 export default function Landing() {
   const { t } = useI18n()
+  // The last word takes the second colour. Scripts without spaces stay one colour.
+  const title = t('cta_title'), cut = title.lastIndexOf(' ')
 
   // Parallax: the app drifts at 0.45, the copy lifts at 0.2 and fades. Capture phase, in case the page scrolls in a wrapper.
   useEffect(() => {
@@ -44,12 +46,13 @@ export default function Landing() {
         </div>
         <div className="landing-hero-copy">
           <AtlinMark className="hero-icon" size={72} />
-          <h1><Link to="/browse">{t('cta_title')}</Link></h1>
+          <h1><Link to="/browse">{cut < 0 ? title : <>{title.slice(0, cut)} <em>{title.slice(cut + 1)}</em></>}</Link></h1>
           <p>{t('landing_pitch')}</p>
           <div className="landing-buttons">
             <Link to="/browse" className="btn btn-primary">{t('listings')}</Link>
             <Link to="/login" className="btn btn-ghost">{t('sign_in')}</Link>
           </div>
+          <Link to="/browse" className="hero-prompt">{t('ask_placeholder')}</Link>
         </div>
       </section>
 
