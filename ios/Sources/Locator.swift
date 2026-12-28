@@ -22,9 +22,12 @@ final class Locator: NSObject, CLLocationManagerDelegate {
 
     func current() async -> Place? {
         guard let loc = await fix(), let mark = try? await CLGeocoder().reverseGeocodeLocation(loc).first else { return nil }
-        let town = mark.locality ?? mark.name ?? "Current location"
-        let detail = [mark.administrativeArea, mark.country].compactMap { $0 }.joined(separator: ", ")
-        return Place(name: town, detail: detail, lat: loc.coordinate.latitude, lng: loc.coordinate.longitude, countryCode: mark.isoCountryCode ?? "US")
+        // Start on the neighbourhood (Brookswood), and ask the feeds for the town it is in (Langley).
+        let name = mark.subLocality ?? mark.locality ?? mark.name ?? "Current location"
+        let detail = [mark.subLocality == nil ? nil : mark.locality, mark.administrativeArea, mark.country].compactMap { $0 }.joined(separator: ", ")
+        let c = loc.coordinate, half = 0.025  // about 5 km from top to bottom
+        return Place(name: name, detail: detail, lat: c.latitude, lng: c.longitude, countryCode: mark.isoCountryCode ?? "US", area: mark.locality,
+                     bounds: Bounds(s: c.latitude - half, n: c.latitude + half, w: c.longitude - half, e: c.longitude + half))
     }
 
     private func proceed() {

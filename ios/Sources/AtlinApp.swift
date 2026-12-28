@@ -125,15 +125,18 @@ struct BrowseView: View {
                     return
                 }
                 store.listings = []
+                // Frame the place itself: a neighbourhood fills the map, a big city stops at 0.22 degrees.
+                let b = store.place.bounds
+                let tall = min(max(b.map { $0.n - $0.s } ?? 0.22, 0.03), 0.22), wide = min(max(b.map { $0.e - $0.w } ?? 0.22, 0.03), 0.22)
                 // On iPhone the list sheet covers the bottom half, so aim a little south of the town.
                 #if os(iOS)
-                let lift = 0.04
+                let lift = tall * 0.18
                 #else
                 let lift = 0.0
                 #endif
                 let target = CLLocationCoordinate2D(latitude: store.place.lat - lift, longitude: store.place.lng)
                 expected = target
-                camera = .region(.init(center: target, span: .init(latitudeDelta: 0.22, longitudeDelta: 0.22)))
+                camera = .region(.init(center: target, span: .init(latitudeDelta: tall, longitudeDelta: wide)))
                 await store.load()
             }
     }
@@ -236,7 +239,7 @@ extension View {
     }
 }
 
-/// Homes, Saved and Settings. The tab bar sits inside the sheet, so it stays at the bottom of the screen at every height.
+/// Home, Saved and Profile. The tab bar sits inside the sheet, so it stays at the bottom of the screen at every height.
 struct ListingSheet: View {
     enum Tab { case homes, saved, settings }
 
@@ -251,29 +254,48 @@ struct ListingSheet: View {
         }
     }
 
+    #if os(macOS)
+    private func navButton(_ title: LocalizedStringKey, _ icon: String, _ t: Tab) -> some View {
+        Button { tab = t } label: {
+            VStack(spacing: Space.xs) {
+                Image(systemName: icon).symbolVariant(tab == t ? .fill : .none).font(.title3)
+                Text(title).font(.caption.weight(.medium))
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .foregroundStyle(tab == t ? Color.accentColor : .secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(tab == t ? .isSelected : [])
+    }
+    #endif
+
     private var tabs: some View {
         #if os(macOS)
         VStack(spacing: 0) {
-            Picker("Section", selection: $tab) {
-                Text("Homes").tag(Tab.homes)
-                Text("Saved").tag(Tab.saved)
-                Text("Settings").tag(Tab.settings)
-            }
-            .pickerStyle(.segmented).labelsHidden().controlSize(.large)
-            .padding(.horizontal, Space.margin).padding(.vertical, Space.s)
             switch tab {
             case .homes: HomesView(detent: $detent)
             case .saved: saved
             case .settings: SettingsView { tab = .homes }
             }
         }
+        .frame(maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 0) {
+                navButton("Home", "house", .homes)
+                navButton("Saved", "heart", .saved)
+                navButton("Profile", "person.crop.circle", .settings)
+            }
+            .padding(.vertical, Space.xs)
+            .background(.bar)
+        }
         #else
         TabView(selection: $tab) {
             HomesView(detent: $detent)
-                .tabItem { Label("Homes", systemImage: "house") }.tag(Tab.homes)
+                .tabItem { Label("Home", systemImage: "house") }.tag(Tab.homes)
             saved.tabItem { Label("Saved", systemImage: "heart") }.tag(Tab.saved)
             SettingsView { tab = .homes }
-                .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
+                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.settings)
         }
         #endif
     }

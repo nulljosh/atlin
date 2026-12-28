@@ -222,7 +222,7 @@ final class Auth {
     #endif
 }
 
-// The Settings tab: sign in, create an account or manage the one you have, then Pro and the links people look for.
+// The Profile tab: sign in, create an account or manage the one you have, then Pro and the links people look for.
 struct SettingsView: View {
     var showHomes: () -> Void
     @Environment(Auth.self) private var auth
@@ -363,7 +363,7 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .onAppear { name = auth.user?.name ?? "" }
-            .navigationTitle("Settings")
+            .navigationTitle("Profile")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
