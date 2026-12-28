@@ -9,7 +9,7 @@
 
 Real homes on a map, ranked by deal.
 
-Type a city. Atlin shows what is for rent or for sale there, scores each home against the typical price for its size, and puts the best deals first. Every price in the local currency, every label in your language.
+Type a city. Atlin shows what is for rent there, and in Canada and the US what is for sale, scores each home against the typical price for its size, and puts the best deals first. Every price in the local currency, every label in your language.
 
 ![Landing](docs/screenshots/landing.jpg)
 
@@ -21,7 +21,8 @@ Type a city. Atlin shows what is for rent or for sale there, scores each home ag
 
 ## Features
 
-- Real homes for rent and for sale from Craigslist, HousingFeed and RentCast
+- Real homes for rent from Craigslist and Zillow, and for sale in Canada and the US
+- A monthly mortgage estimate on every home for sale
 - Every home scored against the typical price for its size, best deals first
 - Ad cards filtered out; homes without photos show a street map
 - Any place on earth, prices in the local currency, ft² or m² per country
@@ -43,7 +44,7 @@ npm test
 
 ## Data
 
-`functions/api/listings.js` asks Craigslist, HousingFeed and RentCast at once, merges and dedupes them, and caches the result for a day. With no live source for a place, the app shows sample homes and says so.
+`functions/api/listings.js` asks Craigslist and Zillow (US and Canada) at once, merges and dedupes them, and caches the result for a day. With no live source for a place, the app shows sample homes and says so.
 
 ## Docs
 

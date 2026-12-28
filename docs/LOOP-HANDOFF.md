@@ -26,6 +26,8 @@ The App Store push for Atlin (ex-Brick, ex-Roost). It watches the review queue, 
 - Light-mode Mac store shots (1440x900) are in screenshots/mac: 1-browse (Vancouver, Baths filter and Draw) and 2-detail (walk score). Upload them with build 10's version; 1.0.0 is locked while in review.
 - Bundle ID stays com.nulljosh.brick and the Pages project stays roost. Those cannot be renamed.
 
+- 2026-12-28: Zillow is on for Canada too (rent and sale; rows filtered by province, lots dropped). REW was removed: it answered 403 and had gone silently to zero rows. The cache key is now v7; price history stays under h/v6. Where an older line here mentions REW, it no longer applies. Committed but NOT deployed: auto mode blocked the Pages deploy. Deploy, then check Calgary sale counts.
+
 ## Next, in order
 
 1. Build 9 is live, so nothing to watch there. Ship build 10 (iOS and Mac) once Joshua says yes: archive, upload and submit. Do not send anything to Apple without his yes.

@@ -8,14 +8,12 @@ Big steps, not release numbers. Each one starts when the one before is true.
 
 ### v5: trustworthy
 - [ ] Ship 1.1.0 (Atlin Pro) on iPhone and Mac
-- [ ] Refresh landing and README (README still names HousingFeed and RentCast, both dropped)
-- [ ] Say "for rent and for sale" up front, list the sources, hide nothing when a feed is empty
-- [ ] Second sale source for Canada (today: Craigslist only)
+- [ ] Put the new store words (rent or buy) on the App Store with 1.1.0
 
 ### v10: everywhere, and better at buying
 - [ ] iPad layout
 - [ ] Android: bring the kmp prototype (no map parity, not published) up to the iPhone app, then Play Store
-- [ ] Mortgage payment on every sale home, with down payment and rate
+- [ ] Set your own down payment and rate on the mortgage estimate (today fixed at 20% and 5.5%)
 - [ ] Commute time filter
 - [ ] Widget and push alerts for new deals and price drops
 
@@ -48,12 +46,6 @@ Big steps, not release numbers. Each one starts when the one before is true.
 
 ## Ingested 2026-11-23
 
-
-## Ingested 2026-12-07
-- [ ] Accepted on the App Store. What's next?
-- [ ] Add sources.
-- [ ] Make it for rent and homes, not just rent.
-- [ ] Refresh landing page etc.
 
 ## Ingested 2026-12-17
 - [ ] Compare Atlin with Zillow and the like, then polish the screens against Mobbin until A+

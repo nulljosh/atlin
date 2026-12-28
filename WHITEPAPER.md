@@ -12,11 +12,10 @@ This is a median of what is on screen, not a valuation model. It answers the que
 
 ## Listings
 
-`/api/listings` is a Pages Function that asks three sources at once and merges the answers.
+`/api/listings` is a Pages Function that asks two sources at once and merges the answers.
 
 - **Craigslist.** Private landlords with real photos, in every country Craigslist serves. Atlin picks the Craigslist area nearest the search and keeps photo posts within 40 km.
-- **HousingFeed.** Rental buildings in 30 countries, through Apify. Billed per row, so results are cached for a day.
-- **RentCast.** US homes for rent and for sale, when its key is set.
+- **Zillow.** Homes for rent and for sale in the United States and Canada. Only homes in the country searched are kept, so every price is in that country's money. Vacant lots are left out.
 
 The same unit posted twice shows up once. Prices that cannot be real, under 300 a month or a sale under 50,000, are dropped.
 
@@ -42,7 +41,7 @@ Apple's rules, applied literally: the system font, an 8 point grid, 48 point cap
 |-------|------|
 | Web | React, Vite, Leaflet, PWA, Cloudflare Pages |
 | Native | SwiftUI, MapKit, iOS 17 and macOS 14 |
-| Listings | Pages Functions, Craigslist, HousingFeed, RentCast, 24 hour KV cache |
+| Listings | Pages Functions, Craigslist, Zillow, 24 hour KV cache |
 | Accounts | jaybulb-api (Workers, D1), authmail on Resend |
 | Agents | `/api/deals` and `/mcp` |
 

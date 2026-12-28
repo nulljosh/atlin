@@ -6,7 +6,7 @@ Atlin shows real homes on a map and ranks them by deal. One listings endpoint fe
 
 **Web.** React and Vite, deployed to Cloudflare Pages. `src/App.jsx` routes `/` (landing), `/browse` (map and list), `/listing/:id`, `/settings` and the sign-in pages. Browsing is public. `PlaceContext` holds the searched place, `FiltersContext` the filters, `FavoritesContext` the saved homes.
 
-**Listings.** `functions/api/listings.js` asks Craigslist, HousingFeed and RentCast at once, merges them, drops the same home posted twice and prices that cannot be real, then caches the answer in KV for a day. With no live source for a place the app shows labeled sample homes (`src/data/listings.js`).
+**Listings.** `functions/api/listings.js` asks Craigslist and Zillow at once, merges them, drops the same home posted twice and prices that cannot be real, then caches the answer in KV for a day. With no live source for a place the app shows labeled sample homes (`src/data/listings.js`).
 
 **Deals.** `src/lib/deals.js` scores each home as the percent under the median price for its bedroom count. Under three homes in a group, or a score over 60 percent, scores zero.
 
@@ -46,7 +46,7 @@ Atlin shows real homes on a map and ranks them by deal. One listings endpoint fe
 
 - Nominatim: place search, no key.
 - Overpass: real street names, three mirrors, cached 30 days.
-- Craigslist, HousingFeed (Apify), RentCast: listings.
+- Craigslist and Zillow (US, Canada): listings.
 - Workers AI: the ask bar.
 - jaybulb-api and authmail (Resend): accounts and email.
 - Leaflet: the map.

@@ -27,12 +27,13 @@ function shape(place, mode, x) {
   }
 }
 
-// Zillow (US, rent and sale) from the JSON its own search page asks for. Joshua chose to carry it
+// Zillow (US and Canada, rent and sale) from the JSON its own search page asks for. Joshua chose to carry it
 // knowing Zillow's terms forbid scraping; it stays off until env.ZILLOW is "on".
+const PROVINCES = new Set(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'])
 const ZILLOW_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
 
 export async function zillowRaw(env, p) {
-  if (p.country !== 'US') return []
+  if (p.country !== 'US' && p.country !== 'CA') return []
   const d = 0.08
   const rent = p.mode === 'rent'
   const filterState = rent
@@ -57,6 +58,10 @@ export function zillowRows(p, r) {
   const h = r.hdpData?.homeInfo || {}
   const lat = r.latLong?.latitude ?? h.latitude, lng = r.latLong?.longitude ?? h.longitude
   if (!lat || !lng) return []
+  // A row is priced in its own country's money, and the map box crosses borders (Windsor, Detroit);
+  // Zillow also pins the odd Puerto Rico home on Vancouver. Keep only the country searched.
+  if (r.addressState && PROVINCES.has(r.addressState) !== (p.country === 'CA')) return []
+  if (h.homeType === 'LOT') return []
   const address = h.streetAddress || r.addressStreet || (r.address || '').split(',')[0]
   // "Apply now" promos carry a price, beds and an area, but there is no home behind the card.
   if (/^apply now\b/i.test(address)) return []
@@ -75,7 +80,7 @@ export function zillowRows(p, r) {
   const price = num(h.price) || money(r.price)
   if (!price) return []
   // A building pin ("Lirica, $2,206+/mo") carries its cheapest plan as min beds, baths and size.
-  const building = !r.hdpData && /\/apartments\//.test(r.detailUrl || '')
+  const building = r.isBuilding || (!r.hdpData && /\/apartments\//.test(r.detailUrl || ''))
   // Open houses: Zillow's own local wording ("Sat. 11am-3pm") plus the times, so a cached day can hide past ones.
   const shows = (h.open_house_info?.open_house_showing || []).map(x => [x.open_house_start, x.open_house_end]).filter(([, end]) => end > Date.now()).slice(0, 3)
   return [{
@@ -93,79 +98,7 @@ async function zillow(env, p) {
   return (await zillowRaw(env, p)).flatMap(r => zillowRows(p, r)).slice(0, 150)
 }
 
-// REW.ca rentals (BC and Alberta), read from its public area pages: price, address, beds, baths,
-// size, type and photo per card, two pages a town. The cards carry no coordinates, so each street
-// address is geocoded once through Photon and kept in KV. Off until env.REW is "on".
-const REW_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Safari/537.36'
-const text = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim()
-
-export function rewCards(html) {
-  return html.split("<article class='displaycard'").slice(1).map(a => {
-    const href = a.match(/href="(https:\/\/www\.rew\.ca\/rentals\/(\d+)\/[^"]+)"/)
-    const title = a.match(/title="([^"]+)"/)?.[1]
-    const price = money(a.match(/displaycard-title'>([^<]+)</)?.[1])
-    if (!href || !title || !price) return null
-    const lists = [...a.matchAll(/<ul class='inlinelist'>(.*?)<\/ul>/g)].map(m => [...m[1].matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(x => text(x[1])))
-    const facts = lists.find(l => l.some(x => / bd$| ba$| sf$/.test(x))) || []
-    const fact = suffix => num(facts.find(x => x.endsWith(suffix))?.replace(/[^\d.]/g, ''))
-    const wraps = [...a.matchAll(/displaycard-wrap'>([^<]+)</g)].map(m => text(m[1]))
-    return {
-      id: href[2], url: href[1], title: text(title), price,
-      neighborhood: lists[0]?.[0] || '', city: lists[0]?.[1] || '',
-      beds: fact(' bd'), baths: fact(' ba'), sqft: fact(' sf'), kind: wraps[1] || '',
-      // a home with no photos shows REW's grey camera placeholder; leave it out so the map thumbnail stands in
-      photo: a.match(/<img itemprop="image"[^>]*src="([^"?]+)/)?.[1]?.replace(/^.*\/placeholders\/.*$/, '') || null
-    }
-  }).filter(Boolean)
-}
-
-async function geocode(env, address, near) {
-  const k = `g/${address.toLowerCase()}`
-  const hit = await env.ATLIN_CACHE?.get(k, 'json')
-  if (hit) return hit
-  const res = await fetch(`https://photon.komoot.io/api/?${new URLSearchParams({ q: address, limit: '1', lat: near.lat, lon: near.lng })}`, { signal: AbortSignal.timeout(8000) })
-  const c = res.ok ? (await res.json()).features?.[0]?.geometry?.coordinates : null
-  const at = c ? { lat: c[1], lng: c[0] } : null
-  if (at) await env.ATLIN_CACHE?.put(k, JSON.stringify(at), { expirationTtl: 365 * 864e2 })
-  return at
-}
-
-export async function rewRaw(env, p) {
-  if (p.country !== 'CA' || p.mode !== 'rent' || !p.city) return []
-  const town = townName(p.area || p.city).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  for (const prov of ['bc', 'ab']) {
-    const pages = await Promise.all(['', '/page/2'].map(async page => {
-      const res = await fetch(`https://www.rew.ca/rentals/areas/${town}-${prov}${page}`, { headers: { 'user-agent': REW_UA }, signal: AbortSignal.timeout(10000) })
-      return res.ok ? rewCards(await res.text()) : []
-    }))
-    const cards = pages.flat()
-    if (cards.length) return cards
-  }
-  return []
-}
-
-async function rew(env, p) {
-  if (env.REW !== 'on') return []
-  const cards = await rewRaw(env, p)
-  const rows = await Promise.all(cards.map(async c => {
-    // "401-1331 Alberni Street, Vancouver, BC, V6E 4S1": the unit number does not geocode.
-    const at = await geocode(env, c.title.replace(/^[^,\s]+-(?=\d)/, ''), p).catch(() => null)
-    if (!at || km(at, p) > 40) return null
-    return shape(p, 'rent', {
-      id: `rew-${c.id}`, source: 'REW', url: c.url,
-      address: c.title.split(',')[0], neighborhood: c.neighborhood, city: c.city || p.city,
-      price: c.price, beds: c.beds, baths: c.baths, sqft: c.sqft,
-      type: typeOf(c.kind, c.title), lat: at.lat, lng: at.lng,
-      photo: c.photo, photos: c.photo ? [c.photo] : [], listedDaysAgo: 7
-    })
-  }))
-  return rows.filter(Boolean)
-}
-
 const promo = /promo|graphic|banner|free[-_ ]?rent|move[-_ ]?in|logo|flyer|incentive|\.png(\?|$)/i
-
-// "Township of Langley" -> "Langley".
-const townName = s => s.replace(/^(township|city|district|town|municipality|village) of /i, '').replace(/ (township|city|district)$/i, '').trim()
 
 function km(a, b) {
   const r = Math.PI / 180
@@ -222,11 +155,14 @@ async function craigslist(env, p) {
 }
 
 // ponytail: RentCast and HousingFeed (Apify) were dropped 2026-11-01, both answered 403 with no paid plan; Craigslist covers rent and sale
-const PROVIDERS = [craigslist, zillow, rew]
+const PROVIDERS = [craigslist, zillow]
 
 // Shared by /api/listings, /api/deals and /mcp, so the three can never disagree.
 export async function fetchListings(env, p) {
-  const key = `v6/${p.country}/${p.city}/${p.area}/${p.lat.toFixed(1)}/${p.lng.toFixed(1)}/${p.mode}`.toLowerCase()
+  const where = `${p.country}/${p.city}/${p.area}/${p.lat.toFixed(1)}/${p.lng.toFixed(1)}/${p.mode}`.toLowerCase()
+  const key = `v7/${where}`
+  // Price history keeps its own name, so a cache bump never forgets what homes used to cost.
+  const past = `h/v6/${where}`
   const hit = await env.ATLIN_CACHE?.get(key)
   if (hit) return { body: JSON.parse(hit), ttl: TTL }
 
@@ -251,7 +187,7 @@ export async function fetchListings(env, p) {
     return !seen.has(k) && seen.add(k)
   })
   // Price drops and history: remember each home's prices per place, one point per change.
-  const hist = (await env.ATLIN_CACHE?.get(`h/${key}`, 'json')) || {}
+  const hist = (await env.ATLIN_CACHE?.get(past, 'json')) || {}
   const next = {}
   const day = Math.floor(Date.now() / 864e5)
   for (const l of unique) {
@@ -260,7 +196,7 @@ export async function fetchListings(env, p) {
     if (t.history) l.priceHistory = t.history
     next[l.id] = t.entry
   }
-  if (unique.length) await env.ATLIN_CACHE?.put(`h/${key}`, JSON.stringify(next), { expirationTtl: 60 * 864e2 })
+  if (unique.length) await env.ATLIN_CACHE?.put(past, JSON.stringify(next), { expirationTtl: 60 * 864e2 })
   const body = { listings: unique, sources, modes }
   // Errors and empty answers are not cached for long, so a feed hiccup heals itself.
   if (unique.length) await env.ATLIN_CACHE?.put(key, JSON.stringify(body), { expirationTtl: TTL })
@@ -297,14 +233,6 @@ export async function onRequestGet({ request, env }) {
   const probe = new URL(request.url).searchParams.get('zillowProbe')
   if (probe && await sha256(probe) === '27ed71adc5426382b3235fd98661c9a874f64574d1adec1123c8444671e69c52') {
     const t = Date.now()
-    if (new URL(request.url).searchParams.get('source') === 'rew') {
-      try {
-        const rows = await rew({ ...env, REW: 'on' }, p)
-        return Response.json({ ms: Date.now() - t, cards: (await rewRaw(env, p)).length, rows: rows.length, first: rows[0] })
-      } catch (e) {
-        return Response.json({ ms: Date.now() - t, error: e.message })
-      }
-    }
     try {
       const raw = await zillowRaw(env, p)
       const rows = raw.flatMap(r => zillowRows(p, r))

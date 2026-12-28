@@ -23,7 +23,7 @@ export default defineConfig({
       manifest: {
         name: 'Atlin',
         short_name: 'Atlin',
-        description: 'Homes for sale and for rent, anywhere on earth',
+        description: 'Homes for rent anywhere on earth, and for sale in Canada and the US',
         theme_color: '#1A1A1A',
         background_color: '#1A1A1A',
         display: 'standalone',

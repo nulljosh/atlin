@@ -40,21 +40,6 @@ console.log('listings api: ok')
   console.log('price history: ok')
 }
 
-// REW cards: everything but the coordinates comes off the area page.
-{
-  const { rewCards } = await import('./listings.js')
-  const { readFileSync } = await import('node:fs')
-  const cards = rewCards(readFileSync(new URL('./rew.fixture.html', import.meta.url), 'utf8'))
-  assert.equal(cards.length, 2)
-  const c = cards[0]
-  assert.ok(c.url.startsWith('https://www.rew.ca/rentals/'))
-  assert.ok(c.price > 500 && c.beds >= 0 && c.baths > 0 && c.sqft > 100, JSON.stringify(c))
-  assert.ok(/, BC, /.test(c.title) && c.neighborhood && c.city === 'Vancouver' && c.kind)
-  const blank = rewCards(`<article class='displaycard'><a href="https://www.rew.ca/rentals/1/x" title="1 Main St, Vancouver, BC, V1V 1V1"></a><div class='displaycard-title'>$2,000</div><img itemprop="image" src="https://assets.rew.ca/assets/placeholders/listing_xlarge-abc.png"></article>`)
-  assert.equal(blank[0].photo, null, 'the no-photo placeholder is not a photo')
-  console.log('rew cards: ok')
-}
-
 // Zillow pins: a home with hdpData, and an apartment building that only gives its cheapest plan.
 {
   const { zillowRows } = await import('./listings.js')
@@ -72,5 +57,15 @@ console.log('listings api: ok')
   assert.equal(o.openHouse, 'Sat. 11am-3pm')
   assert.deepEqual(o.openHouses, [[soon, soon + 36e5]], 'past showings are dropped')
   assert.equal(h.openHouse, undefined)
+  // Each country keeps only its own rows, lots are not homes, and a new tower is apartments.
+  const at = { latLong: { latitude: 49.28, longitude: -123.12 }, price: 'C$615,000' }
+  const ca = { ...p, country: 'CA', city: 'Vancouver', mode: 'sale' }
+  const bc = { ...at, zpid: 'bc', addressState: 'BC', hdpData: { homeInfo: { price: 615000, homeType: 'CONDO' } } }
+  assert.deepEqual(zillowRows(ca, bc).map(x => [x.price, x.currency, x.type]), [[615000, 'CAD', 'condo']])
+  assert.deepEqual(zillowRows({ ...p, mode: 'sale' }, bc), [], 'a Windsor home is not in a Detroit search')
+  assert.deepEqual(zillowRows(ca, { ...bc, addressState: 'PR' }), [], 'a Puerto Rico home is not in Vancouver')
+  assert.deepEqual(zillowRows(ca, { ...bc, hdpData: { homeInfo: { price: 900000, homeType: 'LOT' } } }), [], 'a vacant lot is not a home')
+  const [tower] = zillowRows(ca, { ...at, buildingId: 't', isBuilding: true, addressState: 'BC', price: 'From $609,000', detailUrl: '/b/1788-gilmore-ave-burnaby-bc-CphNfs/', statusText: 'For Rent', minBeds: 1 })
+  assert.deepEqual([tower.price, tower.type], [609000, 'condo'])
   console.log('zillow rows: ok')
 }
