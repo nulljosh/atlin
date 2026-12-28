@@ -264,7 +264,7 @@ final class Store {
     var needsLocate: Bool
 
     init() {
-        needsLocate = Self.read("place") as Place? == nil && !UserDefaults.standard.bool(forKey: "noLocate")
+        needsLocate = !UserDefaults.standard.bool(forKey: "noLocate")  // every launch starts where you are
         place = Self.read("place") ?? .start
         saved = Self.read("saved") ?? []
         notes = Self.read("notes") ?? [:]

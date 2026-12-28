@@ -17,6 +17,7 @@ struct AtlinApp: App {
             #endif
         }
         #if os(macOS)
+        .windowStyle(.hiddenTitleBar)  // the map runs to the top edge; nothing sits above it
         .defaultSize(width: 1280, height: 800)
         #endif
     }
@@ -135,6 +136,9 @@ struct BrowseView: View {
                 }
             }
             .padding(Space.m)
+            #if os(macOS)
+            .ignoresSafeArea()
+            #endif
         }
     }
 
@@ -231,10 +235,11 @@ struct BrowseView: View {
     private var content: some View {
         HStack(spacing: 0) {
             ListingSheet(detent: .constant(.large))
-                .frame(width: 440)
+                .frame(width: 400)
                 .background(.regularMaterial)
-            map
+            map.overlay(alignment: .topLeading) { PlaceField().padding(Space.m).ignoresSafeArea() }
         }
+        .toolbarBackground(.hidden, for: .windowToolbar)
     }
     #endif
 }
@@ -264,17 +269,41 @@ struct ListingSheet: View {
     @State private var tab: Tab = UserDefaults.standard.bool(forKey: "openSaved") ? .saved : .homes  // `-openSaved YES`, for tests
     @Binding var detent: PresentationDetent
 
-    var body: some View {
+    private var saved: some View {
+        NavigationStack {
+            SavedView().navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
+        }
+    }
+
+    private var tabs: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            Picker("Section", selection: $tab) {
+                Text("Homes").tag(Tab.homes)
+                Text("Saved").tag(Tab.saved)
+                Text("Settings").tag(Tab.settings)
+            }
+            .pickerStyle(.segmented).labelsHidden().controlSize(.large)
+            .padding(.horizontal, Space.margin).padding(.vertical, Space.s)
+            switch tab {
+            case .homes: HomesView(detent: $detent)
+            case .saved: saved
+            case .settings: SettingsView { tab = .homes }
+            }
+        }
+        #else
         TabView(selection: $tab) {
             HomesView(detent: $detent)
                 .tabItem { Label("Homes", systemImage: "house") }.tag(Tab.homes)
-            NavigationStack {
-                SavedView().navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
-            }
-            .tabItem { Label("Saved", systemImage: "heart") }.tag(Tab.saved)
+            saved.tabItem { Label("Saved", systemImage: "heart") }.tag(Tab.saved)
             SettingsView { tab = .homes }
                 .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
+        #endif
+    }
+
+    var body: some View {
+        tabs
         .onChange(of: tab) { _, t in if t != .homes { detent = .large } }  // both need the room
         .onChange(of: store.opened) { _, l in if l != nil { tab = .homes } }  // a price tapped on the map
         .onChange(of: auth.user) { _, u in
@@ -315,8 +344,23 @@ struct HomesView: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: Space.l) {
+                            #if os(macOS)
+                            if store.saleAvailable {
+                                Picker("Mode", selection: $store.mode) {
+                                    Text("Rent").tag("rent")
+                                    Text("Buy").tag("sale")
+                                }
+                                .pickerStyle(.segmented).labelsHidden().controlSize(.large)
+                            }
+                            #endif
                             FilterRow()
-                            Text("\(store.visible.count) listings").font(.footnote).foregroundStyle(.secondary)
+                            HStack {
+                                Text("\(store.visible.count) listings").font(.footnote).foregroundStyle(.secondary)
+                                #if os(macOS)
+                                Spacer()
+                                if auth.user != nil { saveSearch }
+                                #endif
+                            }
                             if store.visible.isEmpty {
                                 ContentUnavailableView("Nothing matches", systemImage: "line.3.horizontal.decrease", description: Text("Loosen a filter."))
                             }
@@ -343,18 +387,9 @@ struct HomesView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .navigationDestination(for: Listing.self) { ListingDetail(listing: $0) }
+            #if os(iOS)
             .toolbar {
-                if auth.user != nil {
-                    ToolbarItem(placement: .primaryAction) {
-                        let saved = auth.searches.contains { ($0["id"] as? String) == store.searchID }
-                        Button {
-                            var list = auth.searches.filter { ($0["id"] as? String) != store.searchID }
-                            if !saved { list.insert(store.currentSearch(), at: 0) }
-                            Task { await auth.saveSearches(Array(list.prefix(12))) }
-                        } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark") }
-                        .accessibilityLabel(saved ? "Remove saved search" : "Save search")
-                    }
-                }
+                if auth.user != nil { ToolbarItem(placement: .primaryAction) { saveSearch } }
                 if store.saleAvailable {
                     ToolbarItem(placement: .primaryAction) {
                         Picker("Mode", selection: $store.mode) {
@@ -365,11 +400,7 @@ struct HomesView: View {
                     }
                 }
             }
-            #if os(iOS)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search any town")
-            #else
-            .searchable(text: $query, prompt: "Search any town")
-            #endif
             .searchSuggestions {
                 ForEach(results) { p in
                     Button { choose(p) } label: {
@@ -394,7 +425,19 @@ struct HomesView: View {
                 guard !Task.isCancelled else { return }
                 results = await store.search(query)
             }
+            #endif
         }
+    }
+
+    private var saveSearch: some View {
+        let saved = auth.searches.contains { ($0["id"] as? String) == store.searchID }
+        return Button {
+            var list = auth.searches.filter { ($0["id"] as? String) != store.searchID }
+            if !saved { list.insert(store.currentSearch(), at: 0) }
+            Task { await auth.saveSearches(Array(list.prefix(12))) }
+        } label: { Image(systemName: saved ? "bookmark.fill" : "bookmark") }
+        .help(saved ? "Remove saved search" : "Save search")
+        .accessibilityLabel(saved ? "Remove saved search" : "Save search")
     }
 
     private func choose(_ p: Place) {
@@ -412,21 +455,45 @@ struct FilterRow: View {
     var body: some View {
         @Bindable var store = store
         VStack(alignment: .leading, spacing: Space.s) {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                ForEach(DealMode.allCases) { m in
-                    Button { store.apply(m) } label: {
-                        Text(m.rawValue).font(.subheadline.weight(.medium))
-                            .padding(.horizontal, Space.m).frame(minHeight: 44)
-                            .background(store.isActive(m) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.quaternary), in: Capsule())
-                            .foregroundStyle(store.isActive(m) ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            #if os(macOS)
+            // Mac: one line of small quick picks, then the filters in an even grid of three.
+            HStack(spacing: Space.s) { modes }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: 3), spacing: Space.s) { menus }
+            #else
+            row { modes }
+            row { menus }
+            #endif
         }
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
+    }
+
+    #if os(iOS)
+    private func row<C: View>(@ViewBuilder _ chips: () -> C) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: Space.s) { chips() } }
+    }
+    #endif
+
+    private var modes: some View {
+        ForEach(DealMode.allCases) { m in
+            Button { store.apply(m) } label: {
+                #if os(macOS)
+                Text(m == .value ? "Best value" : m.rawValue).font(.caption.weight(.medium)).lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .background(store.isActive(m) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.quaternary), in: Capsule())
+                    .foregroundStyle(store.isActive(m) ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+                #else
+                Text(m.rawValue).font(.subheadline.weight(.medium))
+                    .padding(.horizontal, Space.m).frame(minHeight: 44)
+                    .background(store.isActive(m) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.quaternary), in: Capsule())
+                    .foregroundStyle(store.isActive(m) ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+                #endif
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(store.isActive(m) ? .isSelected : [])
+        }
+    }
+
+    @ViewBuilder private var menus: some View {
+        @Bindable var store = store
                 FilterMenu(title: "Beds", value: store.minBeds == 0 ? "Any" : "\(store.minBeds)+", active: store.minBeds > 0) {
                     Picker("Beds", selection: $store.minBeds) {
                         Text("Any beds").tag(0)
@@ -464,11 +531,78 @@ struct FilterRow: View {
                         ForEach(SortMode.allCases) { Text($0.rawValue).tag($0) }
                     }
                 }
-            }
-        }
-        }
     }
 }
+
+#if os(macOS)
+/// The town search, floating on the map. Return takes the top match; Command F focuses it.
+struct PlaceField: View {
+    @Environment(Store.self) private var store
+    @State private var query = ""
+    @State private var results: [Place] = []
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search any town", text: $query)
+                    .textFieldStyle(.plain)
+                    .focused($focused)
+                    .onSubmit {
+                        Task {
+                            let list = results.isEmpty ? await store.search(query) : results
+                            if let p = list.first { choose(p) }
+                        }
+                    }
+                    .onExitCommand { query = ""; focused = false }
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, Space.m)
+            .frame(height: Space.control)
+            .glassPill()
+            if !results.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(results) { p in
+                        Button { choose(p) } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(p.name)
+                                Text(p.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Space.m).padding(.vertical, Space.s)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, Space.s)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Space.grouped, style: .continuous))
+            }
+        }
+        .frame(width: 320)
+        .background { Button("Search") { focused = true }.keyboardShortcut("f").hidden() }
+        .task(id: query) {
+            guard query.count > 1 else { results = []; return }
+            // Nominatim allows one request a second, so wait for a pause in typing.
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            results = await store.search(query)
+        }
+    }
+
+    private func choose(_ p: Place) {
+        store.place = p
+        query = ""
+        results = []
+        focused = false
+    }
+}
+#endif
 
 struct FilterMenu<Content: View>: View {
     let title: String
@@ -486,7 +620,11 @@ struct FilterMenu<Content: View>: View {
                 }
             }
             .padding(.horizontal, Space.m)
+            #if os(macOS)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            #else
             .frame(minHeight: Space.control)
+            #endif
             .background(active ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: Capsule())
             .foregroundStyle(active ? .white : .primary)
         }
@@ -555,11 +693,16 @@ private extension View {
 // The web card, on a phone: photo on top, price, stats, address.
 struct ListingCard: View {
     let listing: Listing
+    #if os(macOS)
+    private static let photoShape = 16.0 / 9.0
+    #else
+    private static let photoShape = 16.0 / 11.0
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Photo(url: listing.photos.first, width: 1200, at: (listing.lat, listing.lng))
-                .aspectRatio(16.0 / 11.0, contentMode: .fit)
+                .aspectRatio(Self.photoShape, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: Space.grouped, style: .continuous))
             HStack(spacing: Space.s) {
                 Text(listing.priceText).font(.title3.weight(.bold))
@@ -589,6 +732,9 @@ struct ListingDetail: View {
     @Environment(Auth.self) private var auth
     @Environment(Store.self) private var store
     let listing: Listing
+    #if os(macOS)
+    @State private var shown = 0
+    #endif
 
     // Same rule as the web: same mode and bedroom count, within 25% on price.
     private var similar: [Listing] {
@@ -609,7 +755,27 @@ struct ListingDetail: View {
                 .tabViewStyle(.page)
                 .frame(height: 280)
                 #else
-                Photo(url: listing.photos.first, width: 1200, at: (listing.lat, listing.lng)).aspectRatio(16.0 / 9.0, contentMode: .fit).clipped()
+                Photo(url: listing.photos.indices.contains(shown) ? listing.photos[shown] : nil, width: 1200, at: (listing.lat, listing.lng))
+                    .aspectRatio(16.0 / 9.0, contentMode: .fit).clipped()
+                if listing.photos.count > 1 {
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: Space.s) {
+                            ForEach(listing.photos.indices, id: \.self) { i in
+                                Button { shown = i } label: {
+                                    Photo(url: listing.photos[i], width: 320)
+                                        .frame(width: 72, height: 48)
+                                        .clipShape(RoundedRectangle(cornerRadius: Space.s))
+                                        .opacity(i == shown ? 1 : 0.5)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Photo \(i + 1) of \(listing.photos.count)")
+                                .accessibilityAddTraits(i == shown ? .isSelected : [])
+                            }
+                        }
+                        .padding(.horizontal, Space.margin)
+                    }
+                    .frame(height: 48)
+                }
                 #endif
 
                 VStack(alignment: .leading, spacing: Space.s) {
