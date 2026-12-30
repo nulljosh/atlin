@@ -152,7 +152,7 @@ final class Store {
     var listings: [Listing] = []
     var loading = false
     var failed = false
-    var saved: [Listing] { didSet { save(saved, "saved") } }
+    var saved: [Listing] { didSet { save(saved, "saved"); tellWatch() } }
     // Atlin Pro: a note per saved home, and the last price the feed gave for each. Both stay on this device.
     var notes: [String: String] = [:] { didSet { save(notes, "notes") } }
     var latest: [String: Double] = [:] { didSet { save(latest, "latest") } }
@@ -260,6 +260,7 @@ final class Store {
         saved = Self.read("saved") ?? []
         notes = Self.read("notes") ?? [:]
         latest = Self.read("latest") ?? [:]
+        tellWatch()
     }
 
     func isSaved(_ l: Listing) -> Bool { saved.contains { $0.id == l.id } }
@@ -361,6 +362,17 @@ final class Store {
         let bounds = box.count == 4 ? Bounds(s: box[0], n: box[1], w: box[2], e: box[3]) : nil
         return Place(name: name, detail: detail, lat: lat, lng: lng, countryCode: (a?.country_code ?? "").uppercased(),
                      area: a?.city ?? a?.town ?? a?.municipality ?? a?.village, bounds: bounds)
+    }
+
+    /// The watch carries the saved homes: price, rooms and where.
+    private func tellWatch() {
+        #if os(iOS)
+        WatchLink.shared.send(summary: saved.count == 1 ? "1 home" : "\(saved.count) homes", rows: saved.map { home in
+            let price = home.price.formatted(.currency(code: home.currency).precision(.fractionLength(0)))
+            let rooms = "\(home.beds.formatted()) bd \u{00b7} \(home.baths.formatted()) ba"
+            return ["title": home.address ?? home.city ?? "Home", "detail": price + (home.mode == "rent" ? "/mo" : "") + " \u{00b7} " + rooms]
+        })
+        #endif
     }
 
     private func save<T: Encodable>(_ value: T, _ key: String) {
