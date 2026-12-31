@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Google's sign-in button for our other sites. Google only runs it on origins listed for the client, and this one is.
+     Elah frames this page and passes a hashed nonce; the token goes back to Elah and nowhere else (_headers allows no other framer). -->
+<html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Sign in with Google</title>
+<style>body{margin:0;display:flex;justify-content:center}</style>
+<div id="g"></div>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script>
+const HOME = 'https://elah.jaybulb.com', q = new URLSearchParams(location.hash.slice(1)), tell = m => parent.postMessage(m, HOME)
+if (parent !== window && q.get('nonce')) {
+  google.accounts.id.initialize({ client_id: '337798947774-he7noqsqk3epo00ic06ibpom75p3tr3h.apps.googleusercontent.com', nonce: q.get('nonce'), callback: ({ credential }) => tell({ google: credential }) })
+  google.accounts.id.renderButton(document.getElementById('g'), { shape: 'pill', size: 'large', text: 'signin_with', theme: q.get('dark') ? 'filled_black' : 'outline', width: Math.min(400, innerWidth) })
+  tell({ google: 'ready' })
+}
+</script>
+</html>
